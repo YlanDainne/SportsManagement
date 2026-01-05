@@ -1,0 +1,201 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Profile Details{% endblock %}
+
+{% block header_nav %}{% endblock header_nav %}
+
+{% block content %}
+
+<div class="min-h-screen bg-gray-50 pt-10 pb-20 relative overflow-hidden">
+    <!-- Background Ambience -->
+    <div class="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none z-0">
+        <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-500/5 rounded-full blur-3xl"></div>
+        <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-500/5 rounded-full blur-3xl"></div>
+    </div>
+
+    <!-- Navigation Bar (Custom for Profile) -->
+    <!-- Navigation Bar (Minimalist & Futuristic) -->
+    <div class="relative z-10 max-w-4xl mx-auto px-6 mb-10 flex items-center justify-between animate-enter">
+        <!-- Back Link (Floating Glass) -->
+        <a href="{% url 'coach_dashboard' %}"
+            class="group flex items-center gap-3 pl-2 pr-5 py-2.5 rounded-full text-slate-500 hover:text-slate-900 transition-all duration-300">
+            <div
+                class="w-10 h-10 rounded-full bg-white/80 backdrop-blur-md border border-white/60 shadow-sm flex items-center justify-center group-hover:scale-110 group-hover:shadow-md group-hover:border-indigo-100 transition-all">
+                <i class="fas fa-arrow-left text-sm text-slate-400 group-hover:text-indigo-600 transition-colors"></i>
+            </div>
+            <span class="font-medium tracking-wide text-sm opacity-80 group-hover:opacity-100">Dashboard</span>
+        </a>
+
+        <!-- Floating Segmented Control -->
+        <div
+            class="flex p-1.5 bg-white/40 backdrop-blur-2xl border border-white/50 rounded-full shadow-xl shadow-indigo-500/5 ring-1 ring-white/60">
+            <a href="{% url 'profile' %}"
+                class="relative px-6 py-2.5 rounded-full text-sm font-bold text-slate-800 shadow-sm bg-white ring-1 ring-black/5 transition-all transform scale-100">
+                <span
+                    class="bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">Profile</span>
+            </a>
+            <a href="{% url 'change_password' %}"
+                class="px-6 py-2.5 rounded-full text-sm font-medium text-slate-500 hover:text-slate-800 hover:bg-white/50 transition-all">
+                Password
+            </a>
+        </div>
+    </div>
+
+    <!-- Main Profile Card -->
+    <div class="relative z-10 max-w-4xl mx-auto px-6">
+        <div class="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
+            <!-- Header Banner -->
+            <div class="h-32 bg-gradient-to-r from-slate-900 to-slate-800 relative"></div>
+
+            <div class="px-8 pb-10">
+                <div class="relative -mt-16 mb-8 flex flex-col items-center">
+                    <div class="relative group">
+                        {% if coach_profile.profile_picture %}
+                        <img id="profileImage" src="{{ coach_profile.profile_picture.url }}"
+                            class="w-32 h-32 rounded-full border-4 border-white shadow-lg object-cover bg-white">
+                        {% else %}
+                        <img id="profileImage" src="{% static 'img/default-avatar.png' %}"
+                            class="w-32 h-32 rounded-full border-4 border-white shadow-lg object-cover bg-white">
+                        {% endif %}
+                        <label for="profilePicInput" id="changePictureLabel"
+                            class="absolute bottom-0 right-0 p-2 bg-blue-600 text-white rounded-full cursor-pointer hover:bg-blue-500 shadow-md transition-colors opacity-50 pointer-events-none group-hover:opacity-100">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                <polyline points="17 8 12 3 7 8" />
+                                <line x1="12" x2="12" y1="3" y2="15" />
+                            </svg>
+                        </label>
+                    </div>
+                    <div class="text-center mt-4">
+                        <h2 class="text-2xl font-bold text-slate-900">{{ user.first_name }} {{ user.last_name }}</h2>
+                        <p class="text-slate-500 font-medium">Head Coach • {{ coach_profile.sport }}</p>
+                    </div>
+                </div>
+
+                {% if messages %}
+                <div class="mb-6 space-y-2">
+                    {% for message in messages %}
+                    <div
+                        class="p-4 rounded-xl text-sm font-medium {% if message.tags == 'error' %}bg-red-50 text-red-700{% else %}bg-green-50 text-green-700{% endif %}">
+                        {{ message }}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <form id="profileForm" method="POST" enctype="multipart/form-data" class="space-y-8">
+                    {% csrf_token %}
+                    <input id="profilePicInput" name="profile_picture" type="file" class="hidden" accept="image/*">
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                        <div class="space-y-2">
+                            <label class="text-xs font-bold uppercase tracking-wider text-slate-500 ml-1">First
+                                Name</label>
+                            <input type="text" name="first_name" value="{{ user.first_name }}" disabled
+                                class="input-elegant disabled:bg-gray-50 disabled:opacity-75 disabled:cursor-not-allowed">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-xs font-bold uppercase tracking-wider text-slate-500 ml-1">Last
+                                Name</label>
+                            <input type="text" name="last_name" value="{{ user.last_name }}" disabled
+                                class="input-elegant disabled:bg-gray-50 disabled:opacity-75 disabled:cursor-not-allowed">
+                        </div>
+                        <div class="space-y-2 md:col-span-2">
+                            <label class="text-xs font-bold uppercase tracking-wider text-slate-500 ml-1">Email
+                                Address</label>
+                            <input type="email" name="email" value="{{ user.email }}" disabled
+                                class="input-elegant disabled:bg-gray-50 disabled:opacity-75 disabled:cursor-not-allowed">
+                        </div>
+                        <div class="space-y-2">
+                            <label
+                                class="text-xs font-bold uppercase tracking-wider text-slate-500 ml-1">Birthday</label>
+                            <input type="date" name="birthday" value="{{ coach_profile.birthday|date:'Y-m-d' }}"
+                                disabled
+                                class="input-elegant disabled:bg-gray-50 disabled:opacity-75 disabled:cursor-not-allowed">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-xs font-bold uppercase tracking-wider text-slate-500 ml-1">Gender</label>
+                            <select name="gender" id="gender" disabled
+                                class="input-elegant disabled:bg-gray-50 disabled:opacity-60 disabled:cursor-not-allowed">
+                                {% for opt in gender_options %}
+                                <option value="{{ opt.value }}" {% if opt.selected %}selected{% endif %}>{{ opt.value }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                        <button id="cancelBtn" type="button" class="hidden btn-secondary">
+                            Cancel
+                        </button>
+                        <button id="editBtn" type="button" class="btn-primary">
+                            Edit Profile
+                        </button>
+                        <button id="saveBtn" type="submit" class="hidden btn-primary bg-indigo-600 hover:bg-indigo-500">
+                            Save Changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const form = document.getElementById('profileForm');
+        const editBtn = document.getElementById('editBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const inputs = form.querySelectorAll('input:not([type="hidden"]), select');
+        const changePictureLabel = document.getElementById('changePictureLabel');
+        const originalValues = {};
+
+        // Store original values
+        inputs.forEach(input => originalValues[input.name] = input.value);
+
+        function toggleEdit(isEditing) {
+            inputs.forEach(input => {
+                if (input.name !== 'email') { // Keep email disabled usually unless backend allows change
+                    input.disabled = !isEditing;
+                    if (isEditing && input.tagName !== 'SELECT') input.classList.remove('bg-gray-50');
+                    if (!isEditing && input.tagName !== 'SELECT') input.classList.add('bg-gray-50');
+                }
+            });
+
+            if (isEditing) {
+                editBtn.classList.add('hidden');
+                saveBtn.classList.remove('hidden');
+                cancelBtn.classList.remove('hidden');
+                changePictureLabel.classList.remove('opacity-50', 'pointer-events-none');
+            } else {
+                editBtn.classList.remove('hidden');
+                saveBtn.classList.add('hidden');
+                cancelBtn.classList.add('hidden');
+                changePictureLabel.classList.add('opacity-50', 'pointer-events-none');
+            }
+        }
+
+        editBtn.addEventListener('click', () => toggleEdit(true));
+
+        cancelBtn.addEventListener('click', () => {
+            inputs.forEach(input => input.value = originalValues[input.name]);
+            // Reset image preview if needed (complex without re-fetching, simplest is reload or just reset displayed value)
+            toggleEdit(false);
+        });
+
+        document.getElementById('profilePicInput').addEventListener('change', function () {
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = (e) => document.getElementById('profileImage').src = e.target.result;
+                reader.readAsDataURL(this.files[0]);
+            }
+        });
+    });
+</script>
+
+{% endblock %}

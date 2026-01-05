@@ -1,0 +1,88 @@
+<div class="space-y-8">
+    <!-- Upcoming Events -->
+    <div>
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold text-slate-900">Upcoming Events</h3>
+            <button id="openAddEventModal" class="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+                + Add Event
+            </button>
+        </div>
+
+        {% if upcoming %}
+        <div class="grid gap-4">
+            {% for event in upcoming %}
+            <div onclick="openEventDetails({{ event.id }})"
+                class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm hover:border-indigo-100 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer group">
+                <div class="flex items-start gap-4">
+                    <div
+                        class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-50 text-indigo-600 flex flex-col items-center justify-center border border-indigo-100 group-hover:bg-indigo-100 transition-colors">
+                        <span class="text-xs font-bold uppercase">{{ event.date|date:"M" }}</span>
+                        <span class="text-lg font-bold leading-none">{{ event.date|date:"d" }}</span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-slate-900">{{ event.title }}</h4>
+                        <div class="text-sm text-slate-500 mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                            <span class="flex items-center"><i class="far fa-clock mr-1.5 text-xs"></i> {{ event.time
+                                }}</span>
+                            {% if event.location %}
+                            <span class="flex items-center"><i class="fas fa-map-marker-alt mr-1.5 text-xs"></i> {{
+                                event.location }}</span>
+                            {% endif %}
+                            <span
+                                class="flex items-center badge bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-xs">{{
+                                event.event_type }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 self-end sm:self-center">
+                    <a href="{% url 'edit_event' event.id %}" onclick="event.stopPropagation()"
+                        class="p-2 text-slate-400 hover:text-indigo-600 transition-colors">
+                        <i class="fas fa-edit"></i>
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+            <p class="text-slate-500 text-sm">No upcoming events scheduled.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Past Events -->
+    <div>
+        <h3 class="text-lg font-bold text-slate-900 mb-4 opacity-75">Past Events</h3>
+        {% if past %}
+        <div class="grid gap-4 opacity-75 hover:opacity-100 transition-opacity">
+            {% for event in past %}
+            <div
+                class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-start gap-4">
+                    <div
+                        class="flex-shrink-0 w-12 h-12 rounded-lg bg-gray-100 text-gray-500 flex flex-col items-center justify-center">
+                        <span class="text-xs font-bold uppercase">{{ event.date|date:"M" }}</span>
+                        <span class="text-lg font-bold leading-none">{{ event.date|date:"d" }}</span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-slate-700">{{ event.title }}</h4>
+                        <div class="text-sm text-slate-400 mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                            <span>{{ event.event_type }}</span>
+                            {% if event.is_completed %}
+                            <span class="text-green-600"><i class="fas fa-check-circle text-xs mr-1"></i>
+                                Completed</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 self-end sm:self-center">
+                    <a href="{% url 'event_stats' event.id %}" class="btn-xs btn-outline">Stats</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-slate-400 text-sm italic">No past events.</p>
+        {% endif %}
+    </div>
+</div>

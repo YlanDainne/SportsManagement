@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="space-y-8 animate-enter">
+
+  <!-- Header / Breadcrumbs -->
+  <div>
+    <button onclick="history.back()"
+      class="text-sm font-medium text-slate-500 hover:text-indigo-600 transition-colors mb-2 inline-flex items-center gap-1">
+      <i class="fas fa-arrow-left text-xs"></i> Back
+    </button>
+    <div id="playerHeaderWrapper" class="flex items-center gap-4 mt-2">
+      <!-- Placeholder Content while loading -->
+      <div class="w-16 h-16 rounded-full bg-slate-100 animate-pulse"></div>
+      <div>
+        <div class="h-8 w-48 bg-slate-100 rounded-lg animate-pulse mb-2"></div>
+        <div class="h-4 w-24 bg-slate-100 rounded-lg animate-pulse"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Cards Summary (Populated by JS) -->
+  <div id="statsSummaryGrid" class="grid grid-cols-2 md:grid-cols-4 gap-4 hidden">
+    <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
+      <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Games Played</p>
+      <p class="text-2xl font-bold text-slate-900" id="statGames">0</p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
+      <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">PPG</p>
+      <p class="text-2xl font-bold text-slate-900" id="statPPG">0.0</p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
+      <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Points</p>
+      <p class="text-2xl font-bold text-slate-900" id="statPoints">0</p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
+      <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">High Score</p>
+      <p class="text-2xl font-bold text-slate-900" id="statHigh">0</p>
+    </div>
+  </div>
+
+  <!-- History Table -->
+  <div class="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm card-modern">
+    <div class="px-6 py-5 border-b border-gray-100">
+      <h3 class="text-lg font-bold text-slate-900">Game Log</h3>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-xs border-b border-gray-200">
+          <tr>
+            <th class="px-6 py-4">Date</th>
+            <th class="px-6 py-4">Opponent</th>
+            <th class="px-6 py-4 text-center">PTS</th>
+            <th class="px-6 py-4 text-center">REB</th>
+            <th class="px-6 py-4 text-center">AST</th>
+            <th class="px-6 py-4 text-center">STL</th>
+            <th class="px-6 py-4 text-center">BLK</th>
+          </tr>
+        </thead>
+        <tbody id="historyTableBody" class="divide-y divide-gray-100">
+          <tr>
+            <td colspan="7" class="p-8 text-center text-slate-400">Loading history...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const playerId = {{ player_id|default: 'null' }};
+
+  if (playerId) {
+    fetch(`/coach/player/${playerId}/stats/`)
+      .then(r => r.json())
+      .then(d => {
+        // 1. Update Header
+        const header = document.getElementById('playerHeaderWrapper');
+        header.innerHTML = `
+             <div class="w-16 h-16 rounded-full bg-slate-900 text-white flex items-center justify-center text-xl font-bold shadow-lg ring-4 ring-white">
+                 ${d.player.name.split(' ').map(n => n[0]).join('')}
+             </div>
+             <div>
+                 <h1 class="text-3xl font-bold text-slate-900 tracking-tight">${d.player.name}</h1>
+                 <p class="text-slate-500 text-sm font-medium">Player Statistics History</p>
+             </div>
+          `;
+
+        if (!d.history || !d.history.length) {
+          document.getElementById('historyTableBody').innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-500">No game history recorded yet.</td></tr>';
+          return;
+        }
+
+        // 2. Calculate Summaries
+        const totalGames = d.history.length;
+        const totalPoints = d.history.reduce((sum, g) => sum + (g.total_points || 0), 0);
+        const highScore = Math.max(...d.history.map(g => g.total_points || 0));
+        const ppg = (totalPoints / totalGames).toFixed(1);
+
+        document.getElementById('statGames').textContent = totalGames;
+        document.getElementById('statPoints').textContent = totalPoints;
+        document.getElementById('statHigh').textContent = highScore;
+        document.getElementById('statPPG').textContent = ppg;
+        document.getElementById('statsSummaryGrid').classList.remove('hidden');
+
+        // 3. Populate Table
+        let html = '';
+        d.history.forEach(h => {
+          const reb = (h.rebound_off || 0) + (h.rebound_def || 0);
+          html += `
+              <tr class="hover:bg-slate-50 transition-colors">
+                  <td class="px-6 py-4 font-medium text-slate-900">${h.date}</td>
+                  <td class="px-6 py-4 text-slate-600">${h.opponent || '<span class="text-gray-300">-</span>'}</td>
+                  <td class="px-6 py-4 text-center font-bold text-slate-800 bg-gray-50/50">${h.total_points}</td>
+                  <td class="px-6 py-4 text-center text-slate-600">${reb}</td>
+                  <td class="px-6 py-4 text-center text-slate-600">${h.assists}</td>
+                  <td class="px-6 py-4 text-center text-slate-600">${h.steals}</td>
+                  <td class="px-6 py-4 text-center text-slate-600">${h.blocks}</td>
+              </tr>`;
+        });
+        document.getElementById('historyTableBody').innerHTML = html;
+
+      })
+      .catch(err => {
+        console.error(err);
+        document.getElementById('historyTableBody').innerHTML = '<tr><td colspan="7" class="p-8 text-center text-red-500">Error loading stats data.</td></tr>';
+      });
+  } else {
+    document.getElementById('playerHeaderWrapper').innerHTML = '<p class="text-red-500">Player ID missing.</p>';
+  }
+</script>
+{% endblock %}

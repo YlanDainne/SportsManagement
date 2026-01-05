@@ -1,0 +1,573 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="space-y-8 animate-enter">
+
+    <!-- Header / Breadcrumbs -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <a href="{% url 'coach_dashboard' %}"
+                class="text-sm font-medium text-slate-500 hover:text-indigo-600 transition-colors mb-2 inline-flex items-center gap-1">
+                <i class="fas fa-arrow-left text-xs"></i> Back to Dashboard
+            </a>
+            <div class="flex items-center gap-3 mt-1">
+                <div
+                    class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center text-lg shadow-md">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-slate-900 tracking-tight">{{ team.name }}</h1>
+                <span
+                    class="px-2.5 py-1 rounded-full text-xs font-semibold 
+                    {% if team.status == 'Active' %}bg-green-100 text-green-700{% else %}bg-gray-100 text-gray-600{% endif %}">
+                    {{ team.status|default:'Active' }}
+                </span>
+            </div>
+            <div class="text-slate-500 text-sm mt-1 ml-14 flex items-center gap-4">
+                <span class="flex items-center gap-1.5"><i class="fas fa-basketball-ball text-indigo-500"></i> {{
+                    team.sport }}</span>
+                {% if team.location %}<span class="flex items-center gap-1.5"><i
+                        class="fas fa-map-marker-alt text-red-500"></i>
+                    {{ team.location }}</span>{% endif %}
+                {% if team.season %}<span class="flex items-center gap-1.5"><i
+                        class="fas fa-calendar-alt text-amber-500"></i>
+                    {{ team.season }}</span>{% endif %}
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <button id="openEditTeamModal" class="btn-secondary flex items-center gap-2">
+                <i class="fas fa-pen"></i> <span class="hidden sm:inline">Edit Team</span>
+            </button>
+            <button id="openRemoveTeamModal"
+                class="px-4 py-2 rounded-xl border border-red-200 text-red-600 font-medium hover:bg-red-50 transition-colors flex items-center gap-2">
+                <i class="fas fa-trash-alt"></i> <span class="hidden sm:inline">Remove</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Stats Overview Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center gap-4">
+            <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+                <i class="fas fa-users"></i>
+            </div>
+            <div>
+                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Roster</p>
+                <p class="text-2xl font-bold text-slate-900">{{ players.count }} <span
+                        class="text-sm font-medium text-slate-400">/ {{ team.max_players_allowed|default:'∞' }}</span>
+                </p>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center gap-4">
+            <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+                <i class="fas fa-trophy"></i>
+            </div>
+            <div>
+                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Record</p>
+                <p class="text-2xl font-bold text-slate-900">{{ wins }}-{{ losses }}</p>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center gap-4 group cursor-pointer hover:border-indigo-200 transition-colors"
+            id="openPracticesModal">
+            <div
+                class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+                <i class="fas fa-clipboard-list"></i>
+            </div>
+            <div>
+                <p
+                    class="text-xs font-bold text-slate-400 uppercase tracking-wider group-hover:text-indigo-600 transition-colors">
+                    Practices</p>
+                <p class="text-2xl font-bold text-slate-900">{{ practices.count }}</p>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center gap-4">
+            <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-xl">
+                <i class="fas fa-chart-pie"></i>
+            </div>
+            <div>
+                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Win Rate</p>
+                <p class="text-2xl font-bold text-slate-900">
+                    {% widthratio wins wins|add:losses 100 %}%
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Roster Section -->
+    <div class="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm card-modern">
+        <div class="px-6 py-5 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <h3 class="text-lg font-bold text-slate-900">Team Roster</h3>
+                <p class="text-sm text-slate-500">Manage players for this team</p>
+            </div>
+            <button id="openAddPlayerModal" class="btn-primary flex items-center gap-2">
+                <i class="fas fa-user-plus"></i> <span>Add Player</span>
+            </button>
+        </div>
+
+        {% if players %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead
+                    class="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-xs border-b border-gray-200">
+                    <tr>
+                        <th class="px-6 py-4">Player</th>
+                        <th class="px-6 py-4">Position</th>
+                        <th class="px-6 py-4">Jersey</th>
+                        <th class="px-6 py-4">Contact</th>
+                        <th class="px-6 py-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for p in players %}
+                    <tr class="hover:bg-slate-50/50 transition-colors group">
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-3">
+                                <div
+                                    class="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold ring-2 ring-white shadow-sm">
+                                    {{ p.first_name.0 }}{{ p.last_name.0 }}
+                                </div>
+                                <div class="font-semibold text-slate-900">{{ p.first_name }} {{ p.last_name }}</div>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 text-slate-600">{{ p.position|default:"-" }}</td>
+                        <td class="px-6 py-4 font-mono text-slate-600">#{{ p.jersey_number|default:"-" }}</td>
+                        <td class="px-6 py-4 text-slate-500 text-xs">{{ p.email|default:"-" }}</td>
+                        <td class="px-6 py-4 text-right">
+                            <div
+                                class="relative inline-block text-left opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button
+                                    onclick="openEditPlayerModal({{ p.id }}, '{{ p.first_name|escapejs }}', '{{ p.last_name|escapejs }}', '{{ p.email|escapejs }}', '{{ p.jersey_number|default:''|escapejs }}', '{{ p.position|default:''|escapejs }}')"
+                                    class="p-2 text-slate-400 hover:text-indigo-600 transition-colors" title="Edit">
+                                    <i class="fas fa-pen"></i>
+                                </button>
+                                <button
+                                    onclick="openRemovePlayerModal({{ p.id }}, '{{ p.first_name|escapejs }} {{ p.last_name|escapejs }}')"
+                                    class="p-2 text-slate-400 hover:text-red-600 transition-colors" title="Remove">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-16">
+            <div
+                class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+                <i class="fas fa-users-slash"></i>
+            </div>
+            <h4 class="text-slate-900 font-bold mb-1">No players found</h4>
+            <p class="text-slate-500 text-sm">Add players to start managing your roster.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Games History Section -->
+    <div class="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm card-modern mt-8">
+        <div class="px-6 py-5 border-b border-gray-100 flex justify-between items-center">
+            <div>
+                <h3 class="text-lg font-bold text-slate-900">Game History</h3>
+                <p class="text-sm text-slate-500">Past game results and scores</p>
+            </div>
+        </div>
+
+        {% if games %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead
+                    class="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-xs border-b border-gray-200">
+                    <tr>
+                        <th class="px-6 py-4">Date</th>
+                        <th class="px-6 py-4">Opponent</th>
+                        <th class="px-6 py-4 text-center">Result</th>
+                        <th class="px-6 py-4 text-center">Score</th>
+                        <th class="px-6 py-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for game in games %}
+                    <tr class="hover:bg-slate-50/50 transition-colors">
+                        <td class="px-6 py-4 font-medium text-slate-900">
+                            {{ game.date }}
+                        </td>
+                        <td class="px-6 py-4 text-slate-600">
+                            {{ game.opponent|default:"-" }}
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                            {% if game.is_win %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800">
+                                WIN
+                            </span>
+                            {% else %}
+                            <span
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">
+                                LOSS
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-center font-mono font-bold text-slate-700">
+                            {{ game.team_score|default:"0" }}
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <a href="{% url 'event_stats' game.event.id|default:0 %}"
+                                class="text-indigo-600 hover:text-indigo-900 font-medium text-xs">View Stats</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-16">
+            <div
+                class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+                <i class="fas fa-basketball-ball"></i>
+            </div>
+            <h4 class="text-slate-900 font-bold mb-1">No games played yet</h4>
+            <p class="text-slate-500 text-sm">Game results will appear here once recorded.</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+
+<!-- MODALS -->
+
+<!-- Practices Modal -->
+<div id="practicesModal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col animate-enter">
+        <div class="px-6 py-5 border-b border-gray-100 flex justify-between items-center flex-shrink-0">
+            <div>
+                <h3 class="text-lg font-bold text-slate-900">Upcoming Practices</h3>
+                <p class="text-xs text-slate-500">Schedule for {{ team.name }}</p>
+            </div>
+            <button id="closePracticesModal" class="text-slate-400 hover:text-slate-600"><i
+                    class="fas fa-times"></i></button>
+        </div>
+
+        <div class="p-6 overflow-y-auto space-y-4">
+            {% if practices %}
+            {% for practice in practices %}
+            <div class="flex items-start gap-4 p-4 rounded-xl border border-gray-100 bg-gray-50/50">
+                <div
+                    class="w-12 h-12 rounded-lg bg-green-100 text-green-700 flex flex-col items-center justify-center border border-green-200/50 flex-shrink-0">
+                    <span class="text-[10px] font-bold uppercase">{{ practice.date|date:"M" }}</span>
+                    <span class="text-lg font-bold leading-none">{{ practice.date|date:"d" }}</span>
+                </div>
+                <div>
+                    <h4 class="font-bold text-slate-900 text-sm">{{ practice.title }}</h4>
+                    <div class="text-xs text-slate-500 mt-1 flex items-center gap-3">
+                        <span><i class="far fa-clock mr-1"></i>{{ practice.time|time:"g:i A" }}</span>
+                        <span><i class="fas fa-map-marker-alt mr-1"></i>{{ practice.location }}</span>
+                    </div>
+                    {% if practice.notes %}
+                    <p class="text-xs text-slate-400 mt-2 bg-white p-2 rounded border border-gray-100 italic">{{
+                        practice.notes }}
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="text-center py-8">
+                <p class="text-slate-500 text-sm">No practices scheduled.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Edit Team Modal -->
+<div id="editTeamModal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg animate-enter">
+        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+            <h3 class="text-lg font-bold text-slate-900">Edit Team Details</h3>
+            <button id="closeEditTeamModal" class="text-slate-400 hover:text-slate-600"><i
+                    class="fas fa-times"></i></button>
+        </div>
+        <form method="post" action="{% url 'edit_team' team.id %}" class="p-6 space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Team Name</label>
+                <input name="team_name" type="text" value="{{ team.name }}" required class="input-elegant">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Sport</label>
+                    <select name="sport" class="input-elegant">
+                        <option value="{{ team.sport }}" selected>{{ team.sport }}</option>
+                        <option>Basketball</option>
+                        <option>Football</option>
+                        <option>Soccer</option>
+                        <option>Baseball</option>
+                        <option>Volleyball</option>
+                        <option>Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Season</label>
+                    <input name="season" type="text" value="{{ team.season|default:'' }}" class="input-elegant">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Location</label>
+                <input name="location" type="text" value="{{ team.location|default:'' }}" class="input-elegant">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Max Players</label>
+                    <input name="max_players_allowed" type="number" value="{{ team.max_players_allowed }}"
+                        class="input-elegant">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Status</label>
+                    <select name="status" class="input-elegant">
+                        <option value="Active" {% if team.status == 'Active' %}selected{% endif %}>Active</option>
+                        <option value="Inactive" {% if team.status == 'Inactive' %}selected{% endif %}>Inactive</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 pt-4 border-t border-gray-100 mt-2">
+                <button type="button" id="cancelEditTeamModal" class="btn-secondary">Cancel</button>
+                <button type="submit" class="btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Remove Team Modal -->
+<div id="removeTeamModal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md animate-enter overflow-hidden">
+        <div class="bg-red-50 px-6 py-6 text-center border-b border-red-100">
+            <div
+                class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">Delete Team?</h3>
+            <p class="text-slate-500 mt-2 text-sm">
+                Are you sure you want to delete <strong class="text-slate-900">{{ team.name }}</strong>? <br>
+                This action cannot be undone and all data will be lost.
+            </p>
+        </div>
+        <div class="p-6 flex justify-center gap-3">
+            <button id="cancelRemoveTeamModal" class="btn-secondary w-full">Cancel</button>
+            <form method="post" action="{% url 'delete_team' team.id %}" class="w-full">
+                {% csrf_token %}
+                <button type="submit"
+                    class="w-full py-2.5 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 transition-colors shadow-lg shadow-red-500/30">
+                    Yes, Delete
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Player Modal -->
+<div id="addPlayerModal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg animate-enter">
+        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+            <h3 class="text-lg font-bold text-slate-900">Add New Player</h3>
+            <button id="closeAddPlayerModal" class="text-slate-400 hover:text-slate-600"><i
+                    class="fas fa-times"></i></button>
+        </div>
+        <form method="post" action="{% url 'add_player' team.id %}" class="p-6 space-y-4">
+            {% csrf_token %}
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">First Name</label>
+                    <input name="first_name" type="text" required class="input-elegant">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Last Name</label>
+                    <input name="last_name" type="text" required class="input-elegant">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Email (Optional)</label>
+                <input name="email" type="email" class="input-elegant">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Jersey Number</label>
+                    <input name="jersey_number" type="number" class="input-elegant">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Position</label>
+                    <select name="position" id="addPlayerPosition" class="input-elegant">
+                        <!-- Populated by JS -->
+                    </select>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 pt-4">
+                <button type="button" id="cancelAddPlayerModal" class="btn-secondary">Cancel</button>
+                <button type="submit" class="btn-primary">Add Player</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Player Modal -->
+<div id="editPlayerModal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg animate-enter">
+        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+            <h3 class="text-lg font-bold text-slate-900">Edit Player</h3>
+            <button id="closeEditPlayerModal" class="text-slate-400 hover:text-slate-600"><i
+                    class="fas fa-times"></i></button>
+        </div>
+        <form method="post" id="editPlayerForm" class="p-6 space-y-4">
+            {% csrf_token %}
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">First Name</label>
+                    <input id="editFirstName" name="first_name" type="text" required class="input-elegant">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Last Name</label>
+                    <input id="editLastName" name="last_name" type="text" required class="input-elegant">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
+                <input id="editEmail" name="email" type="email" class="input-elegant">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Jersey</label>
+                    <input id="editJerseyNumber" name="jersey_number" type="number" class="input-elegant">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Position</label>
+                    <select id="editPosition" name="position" class="input-elegant">
+                        <!-- Populated by JS -->
+                    </select>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 pt-4">
+                <button type="button" id="cancelEditPlayerModal" class="btn-secondary">Cancel</button>
+                <button type="submit" class="btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Remove Player Modal -->
+<div id="removePlayerModal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm animate-enter">
+        <div class="p-6 text-center">
+            <div
+                class="w-14 h-14 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 text-xl">
+                <i class="fas fa-user-times"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">Remove Player</h3>
+            <p class="text-slate-500 mt-2 text-sm">
+                Remove <strong id="removePlayerName" class="text-slate-900"></strong> from the team?
+            </p>
+            <div class="mt-6 flex justify-center gap-3">
+                <button id="cancelRemovePlayerModal" class="btn-secondary w-full">Cancel</button>
+                <form method="post" id="removePlayerForm" class="w-full">
+                    {% csrf_token %}
+                    <button type="submit"
+                        class="w-full py-2.5 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 transition-colors shadow-lg shadow-red-500/30">
+                        Remove
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<script>
+    const teamSport = '{{ team.sport }}';
+    const positionsBySport = {
+        'Basketball': ['Point Guard', 'Shooting Guard', 'Small Forward', 'Power Forward', 'Center'],
+        'Football': ['Quarterback', 'Running Back', 'Wide Receiver', 'Tight End', 'OL', 'DL', 'Linebacker', 'CB', 'Safety', 'Kicker'],
+        'Soccer': ['Goalkeeper', 'Defender', 'Midfielder', 'Forward', 'Striker', 'Winger'],
+        'Baseball': ['Pitcher', 'Catcher', 'First Base', 'Second Base', 'Third Base', 'Shortstop', 'Outfield'],
+        'Volleyball': ['Setter', 'Outside Hitter', 'Middle Blocker', 'Opposite', 'Libero'],
+        'Other': []
+    };
+
+    function populatePositions(selectElement, currentValue = '') {
+        selectElement.innerHTML = '<option value="">Select Position</option>';
+        const positions = positionsBySport[teamSport] || [];
+        positions.forEach(pos => {
+            const opt = document.createElement('option');
+            opt.value = pos;
+            opt.textContent = pos;
+            if (pos === currentValue) opt.selected = true;
+            selectElement.appendChild(opt);
+        });
+        // Always add Other
+        const other = document.createElement('option');
+        other.value = 'Other';
+        other.textContent = 'Other';
+        if (currentValue === 'Other' || (currentValue && !positions.includes(currentValue))) other.selected = true;
+        selectElement.appendChild(other);
+    }
+
+    // Init Modals
+    function setupModal(id, openBtnId, closeBtnIds) {
+        const modal = document.getElementById(id);
+        const openBtn = document.getElementById(openBtnId);
+        if (openBtn) {
+            openBtn.addEventListener('click', () => modal.classList.remove('hidden'));
+        }
+        if (closeBtnIds) {
+            closeBtnIds.forEach(bid => {
+                const b = document.getElementById(bid);
+                if (b) b.addEventListener('click', () => modal.classList.add('hidden'));
+            });
+        }
+        if (modal) {
+            modal.addEventListener('click', e => {
+                if (e.target === modal) modal.classList.add('hidden');
+            });
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        setupModal('editTeamModal', 'openEditTeamModal', ['closeEditTeamModal', 'cancelEditTeamModal']);
+        setupModal('removeTeamModal', 'openRemoveTeamModal', ['cancelRemoveTeamModal']); // no close btn provided in header for brevity, js handles it
+        setupModal('addPlayerModal', 'openAddPlayerModal', ['closeAddPlayerModal', 'cancelAddPlayerModal']);
+        setupModal('practicesModal', 'openPracticesModal', ['closePracticesModal']);
+
+        // Manual setup for edit/remove player since they are called via onclick
+        setupModal('editPlayerModal', null, ['closeEditPlayerModal', 'cancelEditPlayerModal']);
+        setupModal('removePlayerModal', null, ['cancelRemovePlayerModal']);
+
+        const addPos = document.getElementById('addPlayerPosition');
+        if (addPos) populatePositions(addPos);
+    });
+
+    function openEditPlayerModal(id, first, last, email, jersey, pos) {
+        document.getElementById('editPlayerForm').action = '/coach/team/{{ team.id }}/player/' + id + '/edit/';
+        document.getElementById('editFirstName').value = first;
+        document.getElementById('editLastName').value = last;
+        document.getElementById('editEmail').value = email;
+        document.getElementById('editJerseyNumber').value = jersey;
+        populatePositions(document.getElementById('editPosition'), pos);
+        document.getElementById('editPlayerModal').classList.remove('hidden');
+    }
+
+    function openRemovePlayerModal(id, name) {
+        document.getElementById('removePlayerForm').action = '/coach/team/{{ team.id }}/player/' + id + '/remove/';
+        document.getElementById('removePlayerName').textContent = name;
+        document.getElementById('removePlayerModal').classList.remove('hidden');
+    }
+</script>
+{% endblock %}
