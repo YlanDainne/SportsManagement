@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.contrib.auth.forms import PasswordChangeForm
 from django.utils import timezone
 from django.urls import reverse
+from django.views.decorators.csrf import csrf_exempt
 from .models import Player, Team, CoachProfile, Event, Attendance
 from .models import PlayerStat, Game
 
@@ -77,6 +78,7 @@ def coach_dashboard(request):
         location = (request.POST.get("location") or "").strip()
         max_players_allowed = request.POST.get("max_players_allowed") or 0
         status = request.POST.get("status") or "Active"
+        sport = request.POST.get("sport") or ""
 
         if not name:
             messages.error(request, "Team name is required.")
@@ -84,7 +86,7 @@ def coach_dashboard(request):
             Team.objects.create(
                 coach=request.user,
                 name=name,
-                sport=coach_profile.sport if coach_profile else "",
+                sport=sport,
                 location=location,
                 max_players_allowed=max_players_allowed,
                 status=status,
@@ -92,28 +94,10 @@ def coach_dashboard(request):
             messages.success(request, f'Team "{name}" created successfully!')
             return redirect("coach_dashboard")
 
-    # --- 2. Fetch Teams & Players ---
+    # --- 2. Fetch Teams & Enriched Players ---
     teams = Team.objects.filter(coach=request.user)
-    all_players = Player.objects.filter(team__in=teams).select_related('team').order_by('team__name', 'last_name')
-
-    # --- 3a. Build latest attendance per player (most recently recorded attendance)
-    player_attendance_map = {}
-    if all_players.exists():
-        # Get Attendance entries for these players ordered by player then newest recorded_at
-        att_qs = Attendance.objects.filter(player__in=all_players).select_related('player', 'event').order_by('player_id', '-recorded_at')
-        for att in att_qs:
-            pid = att.player_id
-            if pid not in player_attendance_map:
-                player_attendance_map[pid] = {
-                    'present': att.present,
-                    'event_id': att.event_id,
-                    'event_title': att.event.title,
-                    'event_date': att.event.date.strftime('%Y-%m-%d') if att.event.date else None,
-                    'recorded_at': att.recorded_at,
-                }
-        # Attach latest attendance as attribute on player objects for easy template access
-        for p in all_players:
-            p.latest_attendance = player_attendance_map.get(p.id)
+    # Use helper to get players with attached stats
+    all_players, player_attendance_map = _get_enriched_players(request.user, teams)
 
     # --- 3. Fetch & Sort Events ---
     today = timezone.now().date()
@@ -145,18 +129,21 @@ def coach_dashboard(request):
             { 'id': p.id, 'name': p.name, 'jersey': p.jersey_number or '' } for p in ps
         ]
 
+    user_display_name = request.user.first_name or request.user.username
+
     return render(
         request,
-        "team_mgmt/coach_dashboard.html",
+        "coach/coach_dashboard.html",
         {
             "teams": teams,
             "coach_profile": coach_profile,
             "all_players": all_players,
             "upcoming_events": upcoming_events,
             "past_events": past_events,
-            "events_json": json.dumps(events_json, cls=DjangoJSONEncoder),
+            "events_json": events_json,
             "player_attendance_map": player_attendance_map,
-            "players_by_team": json.dumps(players_by_team),
+            "players_by_team": players_by_team,
+            "user_display_name": user_display_name,
         },
     )
 
@@ -174,9 +161,59 @@ def teams_view(request):
 @login_required(login_url="login")
 def players_view(request):
     teams = Team.objects.filter(coach=request.user)
-    players = Player.objects.filter(team__in=teams)
+    players, _ = _get_enriched_players(request.user, teams)
     
-    return render(request, "team_mgmt/players_list.html", {"players": players})
+    return render(request, "coach/players_list.html", {"players": players})
+
+@login_required(login_url="login")
+def players_list_partial(request):
+    teams = Team.objects.filter(coach=request.user)
+    players, _ = _get_enriched_players(request.user, teams)
+    return render(request, "coach/players_list.html", {"players": players})
+
+# -----------------------------
+# HELPER: Get Enriched Players
+# -----------------------------
+def _get_enriched_players(user, teams):
+    from django.db.models import Count
+    all_players = Player.objects.filter(team__in=teams).select_related('team').order_by('team__name', 'last_name')
+    today = timezone.now().date()
+    
+    player_attendance_map = {}
+    if all_players.exists():
+        # Latest attendance
+        att_qs = Attendance.objects.filter(player__in=all_players).select_related('player', 'event').order_by('player_id', '-recorded_at')
+        for att in att_qs:
+            pid = att.player_id
+            if pid not in player_attendance_map:
+                player_attendance_map[pid] = {
+                    'present': att.present,
+                    'event_id': att.event_id,
+                    'event_title': att.event.title,
+                    'event_date': att.event.date.strftime('%Y-%m-%d') if att.event.date else None,
+                    'recorded_at': att.recorded_at,
+                }
+
+        # Stats Ratio Calculation
+        team_past_events_count = {}
+        for t in teams:
+            team_past_events_count[t.id] = Event.objects.filter(team=t, date__lte=today).count()
+
+        attendance_stats = Attendance.objects.filter(
+            player__in=all_players, 
+            present=True
+        ).values('player_id').annotate(present_count=Count('id'))
+        
+        present_map = {item['player_id']: item['present_count'] for item in attendance_stats}
+
+        for p in all_players:
+            p.latest_attendance = player_attendance_map.get(p.id)
+            total = team_past_events_count.get(p.team_id, 0)
+            attended = present_map.get(p.id, 0)
+            p.attendance_ratio = f"{attended}/{total}"
+            p.attendance_pct = int((attended / total * 100)) if total > 0 else 0
+            
+    return all_players, player_attendance_map
 
 # -------------------------------
 # Schedule View (For URL tab)
@@ -202,7 +239,7 @@ def stats_view(request):
             { 'id': p.id, 'name': p.name, 'jersey': p.jersey_number or '' } for p in ps
         ]
 
-    return render(request, "team_mgmt/statistics.html", {"teams": teams, "players_by_team": json.dumps(players_by_team)})
+    return render(request, "coach/statistics.html", {"teams": teams, "players_by_team": json.dumps(players_by_team)})
 
 
 @login_required(login_url='login')
@@ -219,44 +256,53 @@ def save_game_stats(request):
     game_info = payload.get('game') or {}
     stats = payload.get('stats') or {}
 
-    team_id = game_info.get('team_id')
-    date = game_info.get('date')
-    title = game_info.get('title')
-    opponent = game_info.get('opponent')
-    is_win = bool(game_info.get('is_win'))
-
-    if not team_id or not date:
-        return JsonResponse({'error': 'team_id and date required'}, status=400)
-
-    team = get_object_or_404(Team, id=team_id, coach=request.user)
-
-    # Optionally link this Game to an existing Event (if saving from an Event modal)
-    event_id = game_info.get('event_id')
+    # If event_id is provided, use it to resolve everything
+    event_id = payload.get('event_id')
     event_obj = None
+    
     if event_id:
-        try:
-            event_obj = Event.objects.get(id=int(event_id), coach=request.user)
-        except Exception:
-            event_obj = None
+        event_obj = get_object_or_404(Event, id=event_id, coach=request.user)
+        # Inherit team and date from event if not provided or to ensure consistency
+        team = event_obj.team
+        date = event_obj.date
+        title = event_obj.title
+        opponent = event_obj.opponent
+    else:
+        # Fallback to manual payload data (legacy or non-event games)
+        if not team_id or not date:
+            return JsonResponse({'error': 'event_id OR (team_id and date) required'}, status=400)
+        team = get_object_or_404(Team, id=team_id, coach=request.user)
 
-    # If no explicit event_id provided, try to associate by team+date for Game events
-    if not event_obj:
-        try:
-            match_event = Event.objects.filter(team=team, date=date, event_type='Game').first()
-            if match_event:
-                event_obj = match_event
-        except Exception:
-            event_obj = None
+    # Find existing Game or Create new one
+    # If linked to event, that's the primary key. If not, try date+team.
+    game = None
+    if event_obj:
+        game = Game.objects.filter(event=event_obj).first()
+    
+    if not game:
+        # Try finding by team+date+type='Game' to avoid duplicates if event link missing
+        game = Game.objects.filter(team=team, date=date).first()
 
-    game = Game.objects.create(
-        coach=request.user,
-        team=team,
-        event=event_obj,
-        title=title,
-        opponent=opponent,
-        date=date,
-        is_win=is_win,
-    )
+    if game:
+        # Update existing
+        game.is_win = is_win
+        game.title = title
+        game.opponent = opponent
+        # Ensure event link is set if we found it by date but have an event now
+        if event_obj and not game.event:
+            game.event = event_obj
+        game.save()
+    else:
+        # Create new
+        game = Game.objects.create(
+            coach=request.user,
+            team=team,
+            event=event_obj,
+            title=title,
+            opponent=opponent,
+            date=date,
+            is_win=is_win,
+        )
 
     saved = 0
     for pid_str, row in stats.items():
@@ -293,46 +339,69 @@ def save_game_stats(request):
 
 
 @login_required(login_url='login')
-def event_stats(request, event_id):
+def event_details_api(request, event_id):
     # Return the Game (if any) associated with this Event and its player stats
     event = get_object_or_404(Event, id=event_id, coach=request.user)
+    
+    # Always return basic event info regardless of whether a Game exists
+    event_data = {
+        'id': event.id,
+        'title': event.title,
+        'date': event.date.strftime('%Y-%m-%d'),
+        'time': event.time.strftime('%H:%M'),
+        'location': event.location,
+        'event_type': event.event_type,
+        'opponent': event.opponent,
+    }
 
     # There may be zero or more games linked; pick the most recent by date/created
     game = Game.objects.filter(event=event).order_by('-date', '-created_at').first()
-    if not game:
-        return JsonResponse({'game': None, 'stats': {} })
-
-    stats = {}
-    for ps in game.player_stats.select_related('player').all():
-        stats[ps.player.id] = {
-            'player_id': ps.player.id,
-            'player_name': ps.player.name,
-            'two_pt_made': ps.two_pt_made,
-            'two_pt_att': ps.two_pt_att,
-            'three_pt_made': ps.three_pt_made,
-            'three_pt_att': ps.three_pt_att,
-            'ft_made': ps.ft_made,
-            'ft_att': ps.ft_att,
-            'rebound_off': ps.rebound_off,
-            'rebound_def': ps.rebound_def,
-            'assists': ps.assists,
-            'steals': ps.steals,
-            'blocks': ps.blocks,
-            'turnovers': ps.turnovers,
-            'fouls': ps.fouls,
-            'total_points': ps.total_points,
+    
+    # Fetch all players for the team to ensure we populate the table rows even if no stats exist yet
+    players = Player.objects.filter(team=event.team).order_by('last_name', 'first_name')
+    
+    # Load existing stats if game exists
+    stats_map = {}
+    game_data = None
+    
+    if game:
+        game_data = {
+            'id': game.id,
+            'team_id': game.team.id,
+            'date': game.date.strftime('%Y-%m-%d'),
+            'opponent': game.opponent,
+            'title': game.title,
+            'is_win': game.is_win,
         }
+        for ps in game.player_stats.all():
+            stats_map[ps.player_id] = {
+                'points': ps.total_points,
+                'assists': ps.assists,
+                'rebounds': ps.rebound_def + ps.rebound_off, # simplified for UI
+                'steals': ps.steals,
+                'blocks': ps.blocks,
+                'turnovers': ps.turnovers,
+                'fouls': ps.fouls
+            }
 
-    game_data = {
-        'id': game.id,
-        'team_id': game.team.id,
-        'date': game.date.strftime('%Y-%m-%d'),
-        'opponent': game.opponent,
-        'title': game.title,
-        'is_win': game.is_win,
-    }
+    # Build the 'players' list that the frontend expects
+    players_list = []
+    for p in players:
+        p_stats = stats_map.get(p.id, {
+            'points': 0, 'assists': 0, 'rebounds': 0, 'steals': 0, 'blocks': 0, 'turnovers': 0, 'fouls': 0
+        })
+        players_list.append({
+            'id': p.id,
+            'name': p.name,
+            'jersey_number': p.jersey_number,
+            'stats': p_stats
+        })
 
-    return JsonResponse({'game': game_data, 'stats': stats})
+    return JsonResponse({
+        'event': event_data, 
+        'game': game_data, 
+        'players': players_list
+    })
 
 
 @login_required(login_url='login')
@@ -368,7 +437,7 @@ def player_stats_history(request, player_id):
 def player_stats_page(request, player_id):
     # Render the player history HTML page
     player = get_object_or_404(Player, id=player_id, coach=request.user)
-    return render(request, 'team_mgmt/player_stats.html', {'player_id': player.id})
+    return render(request, 'coach/player_stats.html', {'player_id': player.id})
 
 # -------------------------------
 # Profile View (Handles Profile Details Edit)
@@ -399,8 +468,19 @@ def profile_view(request):
         messages.success(request, "Your profile has been updated.")
         return redirect('profile')
 
+    # Prepare gender options with selected state
+    gender_options = [
+        {'value': 'Male', 'selected': coach_profile.gender == 'Male'},
+        {'value': 'Female', 'selected': coach_profile.gender == 'Female'},
+        {'value': 'Other', 'selected': coach_profile.gender == 'Other'},
+    ]
+
     # Render the profile details template
-    return render(request, 'auth/profile.html', {'coach_profile': coach_profile, 'user': request.user})
+    return render(request, 'auth/profile_v2.html', {
+        'coach_profile': coach_profile, 
+        'user': request.user,
+        'gender_options': gender_options
+    })
 
 # -------------------------------
 # Change Password View (Handles dedicated password change form)
@@ -434,10 +514,10 @@ def register_view(request):
         email = (request.POST.get("email") or "").strip().lower()
         password1 = request.POST.get("password1") or ""
         password2 = request.POST.get("password2") or ""
-        sport = (request.POST.get("sport") or "").strip()
+        # sport = (request.POST.get("sport") or "").strip() # Removed at user request
 
         # VALIDATIONS
-        if not all([username, first_name, last_name, email, password1, password2, sport]):
+        if not all([username, first_name, last_name, email, password1, password2]):
             messages.error(request, "Please fill in all fields.")
             return render(request, "auth/register.html", {"sport_choices": CoachProfile.SPORT_CHOICES})
 
@@ -472,7 +552,7 @@ def register_view(request):
             password=password1,
         )
 
-        CoachProfile.objects.create(user=user, sport=sport)
+        CoachProfile.objects.create(user=user, sport='Other')
 
         # Redirect to login page after successful registration
         messages.success(request, "Account created successfully! Please sign in below.")
@@ -484,20 +564,25 @@ def register_view(request):
 # -------------------------------
 # Team Detail View
 # -------------------------------
+from django.db.models import Count, Sum
+
 @login_required(login_url="login")
 def team_detail(request, team_id):
     team = get_object_or_404(Team, id=team_id, coach=request.user)
     players = Player.objects.filter(team=team)
     practices = Event.objects.filter(team=team, event_type='Practice').order_by('-date', '-time')
 
-    # Compute wins/losses from Game objects (simple on-demand computation)
-    games = Game.objects.filter(team=team).order_by('-date')
+    # Compute wins/losses and get games with total score
+    games = Game.objects.filter(team=team).annotate(
+        team_score=Sum('player_stats__total_points')
+    ).order_by('-date')
+    
     wins = games.filter(is_win=True).count()
     losses = games.filter(is_win=False).count()
 
     return render(
         request,
-        "team_mgmt/team_detail.html",
+        "coach/team_detail.html",
         {
             "team": team,
             "players": players,
@@ -753,3 +838,112 @@ def event_attendance(request, event_id):
         return JsonResponse({'success': True, 'updated': updated})
 
     return JsonResponse({'error': 'Method not allowed'}, status=405)
+
+
+# -------------------------------
+# Event Stats API (GET)
+# -------------------------------
+@login_required(login_url="login")
+def event_stats(request, event_id):
+    event = get_object_or_404(Event, id=event_id, coach=request.user)
+    
+    # Check if a Game exists for this event
+    game = Game.objects.filter(event=event).first()
+    
+    players = list(Player.objects.filter(team=event.team).order_by('last_name', 'first_name'))
+    stats_map = {}
+    
+    if game:
+        existing_stats = PlayerStat.objects.filter(game=game)
+        for s in existing_stats:
+            stats_map[s.player_id] = {
+                'points': s.total_points,
+                'assists': s.assists,
+                'rebounds': s.rebound_off + s.rebound_def, # Simplified for now
+                'steals': s.steals,
+                'blocks': s.blocks,
+                'fouls': s.fouls,
+                'turnovers': s.turnovers
+            }
+            
+    players_data = []
+    for p in players:
+        p_stats = stats_map.get(p.id, {
+            'points': 0, 'assists': 0, 'rebounds': 0, 
+            'steals': 0, 'blocks': 0, 'fouls': 0, 'turnovers': 0
+        })
+        players_data.append({
+            'id': p.id,
+            'name': p.name,
+            'jersey_number': p.jersey_number,
+            'stats': p_stats
+        })
+
+    return JsonResponse({
+        'event_id': event.id,
+        'team_id': event.team.id,
+        'game_id': game.id if game else None,
+        'players': players_data
+    })
+
+
+# -------------------------------
+# Save Game Stats API (POST)
+# -------------------------------
+@csrf_exempt 
+@login_required(login_url="login")
+def save_game_stats(request):
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST required'}, status=405)
+        
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+    except Exception:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+        
+    event_id = data.get('event_id')
+    stats_data = data.get('stats', {}) # { player_id: { points: 10, ... } }
+    
+    if not event_id:
+        return JsonResponse({'error': 'Missing event_id'}, status=400)
+        
+    event = get_object_or_404(Event, id=event_id, coach=request.user)
+    
+    # Get or Create Game
+    game, created = Game.objects.get_or_create(
+        event=event,
+        defaults={
+            'coach': request.user,
+            'team': event.team,
+            'title': event.title,
+            'opponent': event.opponent,
+            'date': event.date
+        }
+    )
+    
+    updated_count = 0
+    for pid_str, s_data in stats_data.items():
+        try:
+            pid = int(pid_str)
+            player = Player.objects.get(id=pid, team=event.team)
+            
+            # Update/Create Stat
+            rebounds = int(s_data.get('rebounds', 0))
+            
+            stat_obj, _ = PlayerStat.objects.update_or_create(
+                game=game, player=player,
+                defaults={
+                    'total_points': int(s_data.get('points', 0)),
+                    'assists': int(s_data.get('assists', 0)),
+                    'rebound_def': rebounds, # simplifying
+                    'steals': int(s_data.get('steals', 0)),
+                    'blocks': int(s_data.get('blocks', 0)),
+                    'turnovers': int(s_data.get('turnovers', 0)),
+                    'fouls': int(s_data.get('fouls', 0)),
+                }
+            )
+            updated_count += 1
+        except Exception as e:
+            continue
+            
+    return JsonResponse({'success': True, 'game_id': game.id, 'updated': updated_count})

@@ -1,0 +1,256 @@
+<div class="space-y-6">
+    <!-- Header / Team Selector -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h3 class="text-lg font-bold text-slate-900">Team Statistics</h3>
+            <p class="text-sm text-slate-500">Select a team and game to enter or view stats.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-3">
+            <select id="statsTeamSelect" class="input-field min-w-[200px]" onchange="loadTeamGames(this.value)">
+                <option value="">Select Team</option>
+                {% for team in teams %}
+                <option value="{{ team.id }}">{{ team.name }}</option>
+                {% endfor %}
+            </select>
+
+            <select id="statsEventSelect" class="input-field min-w-[200px]" disabled
+                onchange="handleEventSelect(this.value)">
+                <option value="">Select Event</option>
+            </select>
+
+            <button id="btnOpenStats" class="hidden btn-primary opacity-50 cursor-not-allowed" disabled
+                onclick="openSelectedEventStats()">
+                <i class="fas fa-edit mr-2"></i> Edit Stats
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Stats Area (Dynamic Content) -->
+    <div id="statsDisplayArea"
+        class="bg-white rounded-xl border border-gray-100 shadow-sm min-h-[400px] flex flex-col items-center justify-center p-8 transition-all">
+
+        <!-- Placeholder State -->
+        <div id="statsPlaceholder" class="text-center">
+            <div
+                class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-indigo-50 text-indigo-500 mb-6">
+                <i class="fas fa-basketball-ball text-3xl"></i>
+            </div>
+            <h4 class="text-xl font-bold text-slate-900 mb-2">Game Statistics Center</h4>
+            <p class="text-slate-500 max-w-md mx-auto leading-relaxed">
+                Select a team and an event above to view and manage player statistics.
+            </p>
+        </div>
+
+        <!-- Stats Content (Hidden by default) -->
+        <div id="statsContent" class="hidden w-full space-y-4">
+            <div class="flex justify-between items-center pb-4 border-b border-gray-100">
+                <div>
+                    <h4 class="text-lg font-bold text-slate-900" id="statsEventTitle">-</h4>
+                    <p class="text-sm text-slate-500" id="statsEventMeta">-</p>
+                </div>
+                <div class="text-right">
+                    <span class="text-xs font-semibold px-2 py-1 bg-slate-100 text-slate-600 rounded"
+                        id="statsGameResult">No Data</span>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 text-slate-500 font-bold uppercase text-xs">
+                        <tr>
+                            <th class="px-4 py-3 min-w-[150px]">Player</th>
+                            <th class="px-2 py-3 text-center">PTS</th>
+                            <th class="px-2 py-3 text-center">AST</th>
+                            <th class="px-2 py-3 text-center">REB</th>
+                            <th class="px-2 py-3 text-center">STL</th>
+                            <th class="px-2 py-3 text-center">BLK</th>
+                            <th class="px-2 py-3 text-center">TO</th>
+                            <th class="px-2 py-3 text-center">PF</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100" id="statsTableBody">
+                        <!-- Populated via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="statsLoading" class="hidden text-center py-12">
+            <i class="fas fa-circle-notch fa-spin text-3xl text-indigo-500"></i>
+            <p class="text-slate-500 mt-4">Loading stats...</p>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    function loadTeamGames(teamId) {
+        console.log("loadTeamGames called with teamId:", teamId);
+        const eventsDataScript = document.getElementById('events-data');
+        if (!eventsDataScript) {
+            console.error("events-data script tag not found");
+            return;
+        }
+
+        let eventsData = [];
+        try {
+            eventsData = JSON.parse(eventsDataScript.textContent);
+            console.log("Parsed eventsData:", eventsData);
+        } catch (e) {
+            console.error("Error parsing events data:", e);
+            return;
+        }
+
+        const eventSelect = document.getElementById('statsEventSelect');
+        const btn = document.getElementById('btnOpenStats');
+        const displayArea = document.getElementById('statsDisplayArea');
+        const placeholder = document.getElementById('statsPlaceholder');
+        const content = document.getElementById('statsContent');
+
+        // Reset UI
+        eventSelect.innerHTML = '<option value="">Select Event</option>';
+        eventSelect.disabled = true;
+        btn.disabled = true;
+        btn.classList.add('opacity-50', 'cursor-not-allowed');
+
+        // Show placeholder
+        placeholder.classList.remove('hidden');
+        content.classList.add('hidden');
+        document.getElementById('statsLoading').classList.add('hidden');
+        displayArea.classList.add('items-center', 'justify-center');
+
+        if (!teamId) {
+            console.warn("No teamId provided");
+            return;
+        }
+
+        // Filter events
+        // Ensure type consistency (team_id might be int, teamId from value is string)
+        const teamEvents = eventsData.filter(e => e.team_id == teamId);
+        console.log(`Found ${teamEvents.length} events for team ${teamId}`);
+
+        if (teamEvents.length > 0) {
+            teamEvents.forEach(e => {
+                const opt = document.createElement('option');
+                opt.value = e.id;
+                opt.textContent = `${e.title} (${e.date})`;
+                eventSelect.appendChild(opt);
+            });
+            eventSelect.disabled = false;
+            console.log("Event select enabled");
+        } else {
+            const opt = document.createElement('option');
+            opt.textContent = "No events found";
+            eventSelect.appendChild(opt);
+            eventSelect.disabled = true;
+            console.warn("Event select disabled: No events found");
+        }
+    }
+
+    function handleEventSelect(eventId) {
+        const btn = document.getElementById('btnOpenStats');
+        // Enable/Disable Edit Button
+        if (eventId) {
+            btn.disabled = false;
+            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            btn.classList.remove('hidden');
+            loadEventStats(eventId);
+        } else {
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+            btn.classList.add('hidden');
+            // Reset View
+            document.getElementById('statsPlaceholder').classList.remove('hidden');
+            document.getElementById('statsContent').classList.add('hidden');
+        }
+    }
+
+    function loadEventStats(eventId) {
+        const displayArea = document.getElementById('statsDisplayArea');
+        const placeholder = document.getElementById('statsPlaceholder');
+        const content = document.getElementById('statsContent');
+        const loading = document.getElementById('statsLoading');
+
+        // Show Loading
+        placeholder.classList.add('hidden');
+        content.classList.add('hidden');
+        loading.classList.remove('hidden');
+        displayArea.classList.remove('items-center', 'justify-center'); // Allow content to flow naturally
+
+        fetch(`/coach/event/${eventId}/stats/`)
+            .then(res => {
+                if (!res.ok) throw new Error("Network error");
+                return res.json();
+            })
+            .then(data => {
+                loading.classList.add('hidden');
+
+                if (data.error) {
+                    alert("Error: " + data.error);
+                    placeholder.classList.remove('hidden');
+                    return;
+                }
+
+                // Render Header
+                if (data.event) {
+                    document.getElementById('statsEventTitle').textContent = data.event.title;
+                    document.getElementById('statsEventMeta').textContent = `${data.event.date} | ${data.event.location || 'No Location'}`;
+                }
+
+                if (data.game) {
+                    document.getElementById('statsGameResult').textContent = data.game.is_win ? 'Win' : 'Loss/Pending';
+                    document.getElementById('statsGameResult').className = data.game.is_win
+                        ? "text-xs font-semibold px-2 py-1 bg-green-100 text-green-700 rounded"
+                        : "text-xs font-semibold px-2 py-1 bg-gray-100 text-gray-600 rounded";
+                } else {
+                    document.getElementById('statsGameResult').textContent = "No Game Record";
+                }
+
+                // Render Table
+                const tbody = document.getElementById('statsTableBody');
+                tbody.innerHTML = '';
+
+                if (!data.players || data.players.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8" class="p-4 text-center text-slate-400">No players found for this team.</td></tr>';
+                } else {
+                    data.players.forEach(p => {
+                        const s = p.stats || { points: 0, assists: 0, rebounds: 0, steals: 0, blocks: 0, turnovers: 0, fouls: 0 };
+                        const tr = document.createElement('tr');
+                        tr.className = "hover:bg-slate-50 border-b border-gray-50 last:border-0";
+                        tr.innerHTML = `
+                            <td class="px-4 py-3 font-medium text-slate-800 flex items-center gap-2">
+                                <div class="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500">
+                                    ${p.name.charAt(0)}
+                                </div>
+                                ${p.name}
+                            </td>
+                            <td class="px-2 py-3 text-center text-slate-600">${s.points}</td>
+                            <td class="px-2 py-3 text-center text-slate-600">${s.assists}</td>
+                            <td class="px-2 py-3 text-center text-slate-600">${s.rebounds}</td>
+                            <td class="px-2 py-3 text-center text-slate-600">${s.steals}</td>
+                            <td class="px-2 py-3 text-center text-slate-600">${s.blocks}</td>
+                            <td class="px-2 py-3 text-center text-slate-600">${s.turnovers}</td>
+                            <td class="px-2 py-3 text-center text-slate-600">${s.fouls}</td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                }
+
+                content.classList.remove('hidden');
+            })
+            .catch(err => {
+                loading.classList.add('hidden');
+                console.error(err);
+                alert("Failed to load statistics.");
+                placeholder.classList.remove('hidden');
+            });
+    }
+
+    function openSelectedEventStats() {
+        const eventId = document.getElementById('statsEventSelect').value;
+        if (eventId && window.openEventDetails) {
+            window.openEventDetails(eventId, 'stats_only');
+        }
+    }
+</script>

@@ -1,77 +1,122 @@
+{% extends 'base.html' %}
 {% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sports Team Management | Login</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="min-h-screen bg-gray-50 flex items-center justify-center p-6">
 
-  <main class="w-full max-w-md">
-    <div class="bg-white shadow-xl rounded-2xl p-8">
-      <h1 class="text-2xl font-semibold text-center">Sports Team Management</h1>
-      <p class="text-sm text-gray-500 text-center mt-1">
-        Sign in to manage your teams and players
+{% block header_nav %}{% endblock %}
+
+{% block content %}
+<div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+  <div class="absolute -top-[20%] -right-[10%] w-[800px] h-[800px] bg-indigo-100/40 rounded-full blur-3xl opacity-60">
+  </div>
+  <div class="absolute top-[20%] -left-[10%] w-[600px] h-[600px] bg-blue-50/50 rounded-full blur-3xl opacity-60"></div>
+</div>
+
+<div class="min-h-screen flex items-center justify-center relative z-10 py-12 px-4 sm:px-6 lg:px-8">
+  <div class="max-w-md w-full space-y-8 animate-enter">
+
+    <div class="text-center">
+      <div
+        class="mx-auto h-16 w-16 bg-slate-900 text-white rounded-2xl flex items-center justify-center text-3xl shadow-xl shadow-slate-900/20 mb-6">
+        🏆
+      </div>
+      <h2 class="mt-6 text-3xl font-bold text-slate-900 tracking-tight">
+        Welcome back
+      </h2>
+      <p class="mt-2 text-sm text-slate-500">
+        Sign in to manage your team effectively
       </p>
+    </div>
+
+    <div class="bg-white/70 backdrop-blur-xl border border-white/50 rounded-3xl shadow-2xl p-8 card-modern">
 
       <!-- Tabs -->
-      <div class="mt-6 flex gap-6 border-b">
+      <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100/80 rounded-xl mb-8">
         <a href="{% url 'login' %}"
-           class="pb-2 text-sm font-medium {% if request.resolver_match.url_name == 'login' %}border-b-2 border-gray-900 text-gray-900{% else %}text-gray-500{% endif %}">
+          class="text-center py-2.5 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm ring-1 ring-black/5 transition-all">
           Sign In
         </a>
         <a href="{% url 'register' %}"
-           class="pb-2 text-sm font-medium {% if request.resolver_match.url_name == 'register' %}border-b-2 border-gray-900 text-gray-900{% else %}text-gray-500{% endif %}">
+          class="text-center py-2.5 text-sm font-medium text-slate-500 hover:text-slate-900 hover:bg-white/50 transition-all">
           Sign Up
         </a>
       </div>
 
-      <!-- Messages -->
       {% if messages %}
-        <ul class="mt-4 space-y-2">
-          {% for m in messages %}
-            <li class="text-sm rounded-md px-3 py-2 bg-red-50 text-red-700 border border-red-200">{{ m }}</li>
-          {% endfor %}
-        </ul>
+      <div class="mb-6 space-y-2">
+        {% for m in messages %}
+        <div class="p-4 rounded-xl text-sm font-medium flex items-start gap-3
+            {% if m.tags == 'error' %} bg-red-50 text-red-700 border border-red-100
+            {% elif m.tags == 'success' %} bg-green-50 text-green-700 border border-green-100
+            {% else %} bg-blue-50 text-blue-700 border border-blue-100 {% endif %}">
+          <i class="fas fa-info-circle mt-0.5"></i>
+          <span>{{ m }}</span>
+        </div>
+        {% endfor %}
+      </div>
       {% endif %}
 
       {% if error %}
-        <div class="mt-4 text-sm rounded-md px-3 py-2 bg-red-50 text-red-700 border border-red-200">
-          {{ error }}
-        </div>
+      <div
+        class="mb-6 p-4 rounded-xl text-sm font-medium bg-red-50 text-red-700 border border-red-100 flex items-start gap-3">
+        <i class="fas fa-exclamation-circle mt-0.5"></i>
+        <span>{{ error }}</span>
+      </div>
       {% elif form.errors %}
-        <div class="mt-4 text-sm rounded-md px-3 py-2 bg-red-50 text-red-700 border border-red-200">
-          Invalid email/username or password.
-        </div>
+      <div
+        class="mb-6 p-4 rounded-xl text-sm font-medium bg-red-50 text-red-700 border border-red-100 flex items-start gap-3">
+        <i class="fas fa-exclamation-circle mt-0.5"></i>
+        <span>Invalid credentials provided. Please try again.</span>
+      </div>
       {% endif %}
 
-      <!-- Login Form -->
-      <form method="POST" action="{% url 'login' %}" class="mt-6 space-y-4" novalidate>
+      <form class="space-y-6" action="{% url 'login' %}" method="POST" novalidate>
         {% csrf_token %}
 
-        <label class="block">
-          <span class="text-sm font-medium">Email or Username</span>
-          <input name="username" type="text" placeholder="Enter your email or username"
-                 class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-gray-900"
-                 required />
-        </label>
+        <div class="space-y-5">
+          <div>
+            <label for="username"
+              class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5 ml-1">
+              Email or Username
+            </label>
+            <div class="relative">
+              <i class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+              <input id="username" name="username" type="text" required class="input-elegant pl-11"
+                placeholder="coach@example.com">
+            </div>
+          </div>
 
-        <label class="block">
-          <span class="text-sm font-medium">Password</span>
-          <input name="password" type="password" placeholder="Enter your password"
-                 class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-gray-900"
-                 required />
-        </label>
+          <div>
+            <div class="flex items-center justify-between mb-1.5 ml-1">
+              <label for="password" class="block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Password
+              </label>
+              <a href="{% url 'password_reset' %}"
+                class="text-xs font-medium text-indigo-600 hover:text-indigo-500 transition-colors">
+                Forgot password?
+              </a>
+            </div>
+            <div class="relative">
+              <i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+              <input id="password" name="password" type="password" required class="input-elegant pl-11"
+                placeholder="••••••••">
+            </div>
+          </div>
+        </div>
 
-        <button type="submit"
-                class="w-full mt-2 rounded-lg bg-gray-900 px-4 py-2.5 text-white font-medium hover:bg-black">
-          Sign In
-        </button>
+        <div>
+          <button type="submit" class="w-full btn-primary flex justify-center items-center gap-2 group">
+            <span>Sign in to Dashboard</span>
+            <i class="fas fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
+          </button>
+        </div>
       </form>
     </div>
-  </main>
 
-</body>
-</html>
+    <p class="text-center text-sm text-slate-500">
+      Not a member yet?
+      <a href="{% url 'register' %}" class="font-semibold text-indigo-600 hover:text-indigo-500 transition-colors">Start
+        your 14-day free trial</a>
+    </p>
+
+  </div>
+</div>
+{% endblock %}

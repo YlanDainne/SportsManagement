@@ -1,0 +1,892 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block header_nav %}
+<!-- Artistic Background Elements (Subtle) -->
+<div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+  <div class="absolute -top-[20%] -right-[10%] w-[800px] h-[800px] bg-indigo-100/40 rounded-full blur-3xl opacity-60">
+  </div>
+  <div class="absolute top-[20%] -left-[10%] w-[600px] h-[600px] bg-blue-50/50 rounded-full blur-3xl opacity-60">
+  </div>
+</div>
+
+<header class="sticky top-0 z-50 bg-white/80 backdrop-blur-xl border-b border-gray-100 transition-all duration-300">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-16">
+      <!-- Brand -->
+      <div class="flex items-center gap-4">
+        <a href="{% url 'coach_dashboard' %}" class="flex items-center gap-2 group">
+          <div
+            class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shadow-lg shadow-slate-900/20 group-hover:scale-105 transition-transform">
+            <span class="text-sm">🏆</span>
+          </div>
+          <span class="font-bold text-lg tracking-tight text-slate-900">Team<span
+              class="text-indigo-600">Mgmt</span></span>
+        </a>
+      </div>
+
+      <!-- User Actions -->
+      <div class="flex items-center gap-4">
+        <div class="hidden sm:flex flex-col items-end mr-2">
+          <span class="text-xs font-semibold text-slate-900 leading-tight">{{ user_display_name }}</span>
+          <span class="text-[10px] text-slate-500 font-medium uppercase tracking-wider">Coach</span>
+        </div>
+
+        <div class="relative group">
+          <button id="settingsButton" aria-label="Settings"
+            class="w-9 h-9 rounded-full bg-white border border-gray-200 text-slate-600 flex items-center justify-center hover:bg-gray-50 hover:border-gray-300 hover:text-slate-900 transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+            <i class="fas fa-bars text-sm"></i>
+          </button>
+
+          <!-- Dropdown -->
+          <div id="settingsMenu"
+            class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden dropdown-enter origin-top-right ring-1 ring-black ring-opacity-5 focus:outline-none">
+            <div class="px-4 py-3 border-b border-gray-50 bg-gray-50/30">
+              <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Account Settings
+              </p>
+            </div>
+            <div class="py-1">
+              <a href="{% url 'profile' %}"
+                class="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-600 hover:bg-gray-50 hover:text-slate-900 transition-colors">
+                <i class="fas fa-user-circle w-4"></i> Profile
+              </a>
+              <a href="{% url 'change_password' %}"
+                class="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-600 hover:bg-gray-50 hover:text-slate-900 transition-colors">
+                <i class="fas fa-lock w-4"></i> Security
+              </a>
+              <div class="h-px bg-gray-100 my-1"></div>
+              <button id="openLogoutModalButton"
+                class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors text-left">
+                <i class="fas fa-sign-out-alt w-4"></i> Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+{% endblock header_nav %}
+
+{% block content %}
+<div class="space-y-8">
+
+  <!-- Header Section with Greeting -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 animate-enter">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">
+        Welcome back, {{ user_display_name }}! 👋
+      </h1>
+      <p class="text-slate-500 mt-1">Here's what's happening with your teams today.</p>
+    </div>
+    <!-- Top button removed as per user request -->
+  </div>
+
+  <!-- Tabs Navigation -->
+  <div class="border-b border-gray-200">
+    <nav class="-mb-px flex space-x-8 overflow-x-auto" aria-label="Tabs">
+      <button onclick="switchTab('teams')" id="tab-teams"
+        class="nav-link whitespace-nowrap py-4 px-1 border-b-2 border-transparent font-medium text-sm hover:text-gray-700 hover:border-gray-300 transition-all active">
+        <i class="fas fa-users mr-2"></i>My Teams
+      </button>
+      <button onclick="switchTab('players')" id="tab-players"
+        class="nav-link whitespace-nowrap py-4 px-1 border-b-2 border-transparent font-medium text-sm hover:text-gray-700 hover:border-gray-300 transition-all">
+        <i class="fas fa-user-friends mr-2"></i>Players
+      </button>
+      <button onclick="switchTab('schedule')" id="tab-schedule"
+        class="nav-link whitespace-nowrap py-4 px-1 border-b-2 border-transparent font-medium text-sm hover:text-gray-700 hover:border-gray-300 transition-all">
+        <i class="fas fa-calendar-alt mr-2"></i>Schedule
+      </button>
+      <button onclick="switchTab('stats')" id="tab-stats"
+        class="nav-link whitespace-nowrap py-4 px-1 border-b-2 border-transparent font-medium text-sm hover:text-gray-700 hover:border-gray-300 transition-all">
+        <i class="fas fa-chart-bar mr-2"></i>Statistics
+      </button>
+    </nav>
+  </div>
+
+  <!-- Tab Contents -->
+  <div id="content-teams" class="tab-content block animate-enter">
+    {% if teams %}
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {% for team in teams %}
+      <a href="{% url 'team_detail' team.id %}" class="block group">
+        <div
+          class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md hover:border-indigo-100 transition-all duration-300 h-full relative overflow-hidden">
+          <div
+            class="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-indigo-50 to-blue-50 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110">
+          </div>
+
+          <div class="relative">
+            <div class="flex items-center justify-between mb-4">
+              <div
+                class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl font-bold group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300">
+                {{ team.name|slice:":1"|upper }}
+              </div>
+              <span
+                class="px-2.5 py-1 rounded-full text-xs font-medium {% if team.status == 'Active' %}bg-green-50 text-green-700{% else %}bg-gray-100 text-gray-600{% endif %}">
+                {{ team.status }}
+              </span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-1 group-hover:text-indigo-600 transition-colors">
+              {{ team.name }}
+            </h3>
+            <p class="text-sm text-slate-500 mb-4 flex items-center gap-2">
+              <i class="fas fa-map-marker-alt text-xs"></i> {{ team.location }}
+            </p>
+
+            <div class="flex items-center justify-between pt-4 border-t border-gray-50">
+              <div class="flex -space-x-2 overflow-hidden">
+                <div
+                  class="inline-block h-6 w-6 rounded-full ring-2 ring-white bg-slate-200 flex items-center justify-center text-[10px] text-slate-500 font-bold">
+                  #</div>
+              </div>
+              <span class="text-xs font-medium text-slate-500 group-hover:translate-x-1 transition-transform">
+                Manage Team &rarr;
+              </span>
+            </div>
+          </div>
+        </div>
+      </a>
+      {% endfor %}
+
+      <!-- Add Team Card (Inline) -->
+      <button id="openCreateTeamModalInline"
+        class="block w-full h-full min-h-[200px] rounded-2xl border-2 border-dashed border-gray-200 p-6 hover:border-indigo-300 hover:bg-indigo-50/30 transition-all group text-center flex flex-col items-center justify-center text-slate-400 hover:text-indigo-600">
+        <div
+          class="w-12 h-12 rounded-full bg-gray-50 group-hover:bg-white flex items-center justify-center mb-3 transition-colors shadow-sm">
+          <i class="fas fa-plus text-xl"></i>
+        </div>
+        <span class="font-medium">Create New Team</span>
+      </button>
+    </div>
+    {% else %}
+    <!-- Empty State -->
+    <div class="text-center py-16 bg-white rounded-3xl border border-gray-100 shadow-sm border-dashed">
+      <div class="max-w-md mx-auto">
+        <div class="mb-6 relative inline-block">
+          <div class="absolute inset-0 bg-blue-100 rounded-full blur-xl opacity-50 animate-pulse">
+          </div>
+          <div class="w-24 h-24 relative z-10 opacity-80 flex items-center justify-center bg-blue-50 rounded-full">
+            <i class="fas fa-clipboard-list text-4xl text-blue-400"></i>
+          </div>
+        </div>
+        <h3 class="text-lg font-bold text-slate-900 mb-2">No Teams Yet</h3>
+        <p class="text-slate-500 mb-8">Get started by creating your first team to manage players, events, and
+          stats.</p>
+        <button id="openCreateTeamModalEmpty" class="btn-primary shadow-xl shadow-indigo-200">
+          <i class="fas fa-plus mr-2"></i> Create Your First Team
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div id="content-players" class="tab-content hidden animate-enter">
+    {% include 'coach/players_list.html' with players=all_players %}
+  </div>
+
+  <div id="content-schedule" class="tab-content hidden animate-enter">
+    <div class="space-y-8">
+      <!-- Upcoming Events -->
+      <div>
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-bold text-slate-900">Upcoming Events</h3>
+          <button id="openAddEventModal" class="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+            + Add Event
+          </button>
+        </div>
+
+        {% if upcoming_events %}
+        <div class="grid gap-4">
+          {% for event in upcoming_events %}
+          <div onclick="openEventDetails({{ event.id }})"
+            class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm hover:border-indigo-100 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer group">
+            <div class="flex items-start gap-4">
+              <div
+                class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-50 text-indigo-600 flex flex-col items-center justify-center border border-indigo-100 group-hover:bg-indigo-100 transition-colors">
+                <span class="text-xs font-bold uppercase">{{ event.date|date:"M" }}</span>
+                <span class="text-lg font-bold leading-none">{{ event.date|date:"d" }}</span>
+              </div>
+              <div>
+                <h4 class="font-bold text-slate-900">{{ event.title }}</h4>
+                <div class="text-sm text-slate-500 mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                  <span class="flex items-center">
+                    <i class="far fa-clock mr-1.5 text-xs"></i>
+                    {{ event.time }}
+                  </span>
+                  {% if event.location %}
+                  <span class="flex items-center">
+                    <i class="fas fa-map-marker-alt mr-1.5 text-xs"></i>
+                    {{ event.location }}
+                  </span>
+                  {% endif %}
+                  <span class="flex items-center badge bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-xs">
+                    {{ event.event_type }}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 self-end sm:self-center">
+              <a href="{% url 'edit_event' event.id %}" onclick="event.stopPropagation()"
+                class="p-2 text-slate-400 hover:text-indigo-600 transition-colors">
+                <i class="fas fa-edit"></i>
+              </a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+          <p class="text-slate-500 text-sm">No upcoming events scheduled.</p>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Past Events -->
+      <div>
+        <h3 class="text-lg font-bold text-slate-900 mb-4 opacity-75">Past Events</h3>
+        {% if past_events %}
+        <div class="grid gap-4 opacity-75 hover:opacity-100 transition-opacity">
+          {% for event in past_events %}
+          <div
+            class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-4">
+              <div
+                class="flex-shrink-0 w-12 h-12 rounded-lg bg-gray-100 text-gray-500 flex flex-col items-center justify-center">
+                <span class="text-xs font-bold uppercase">{{ event.date|date:"M" }}</span>
+                <span class="text-lg font-bold leading-none">{{ event.date|date:"d" }}</span>
+              </div>
+              <div>
+                <h4 class="font-bold text-slate-700">{{ event.title }}</h4>
+                <div class="text-sm text-slate-400 mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                  <span>{{ event.event_type }}</span>
+                  {% if event.is_completed %}
+                  <span class="text-green-600"><i class="fas fa-check-circle text-xs mr-1"></i>
+                    Completed</span>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 self-end sm:self-center">
+              <a href="{% url 'event_stats' event.id %}" class="btn-xs btn-outline">Stats</a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-slate-400 text-sm italic">No past events.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div id="content-stats" class="tab-content hidden animate-enter">
+    {% include 'coach/statistics.html' with teams=teams %}
+  </div>
+
+</div>
+
+<!-- Create Team Modal -->
+<div id="createTeamModal" class="hidden fixed inset-0 z-[100]" aria-labelledby="modal-title" role="dialog"
+  aria-modal="true">
+  <div class="fixed inset-0 bg-slate-900/60 transition-opacity backdrop-blur-sm"></div>
+
+  <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+    <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+      <div
+        class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg border border-gray-100">
+        <div class="px-6 py-6 border-b border-gray-50 bg-gray-50/30 flex justify-between items-center">
+          <h3 class="text-lg font-bold text-slate-900" id="modal-title">Create New Team</h3>
+          <button id="closeCreateTeamModal" class="text-slate-400 hover:text-slate-600 transition-colors">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <form method="post" class="p-6 space-y-5">
+          {% csrf_token %}
+          <div>
+            <label for="team_name" class="block text-sm font-medium text-slate-700 mb-1">Team Name</label>
+            <input type="text" name="team_name" id="team_name" required class="input-field w-full"
+              placeholder="e.g. Tigers, Warriors">
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="location" class="block text-sm font-medium text-slate-700 mb-1">Location</label>
+              <input type="text" name="location" id="location" class="input-field w-full" placeholder="City or Gym">
+            </div>
+            <div>
+              <label for="create_sport" class="block text-sm font-medium text-slate-700 mb-1">Sport</label>
+              <select name="sport" id="create_sport" class="input-field w-full">
+                <option value="Basketball">Basketball</option>
+                <option value="Football">Football</option>
+                <option value="Soccer">Soccer</option>
+                <option value="Baseball">Baseball</option>
+                <option value="Volleyball">Volleyball</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="status" class="block text-sm font-medium text-slate-700 mb-1">Status</label>
+              <select name="status" id="status" class="input-field w-full">
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </div>
+            <div>
+              <label for="max_players_allowed" class="block text-sm font-medium text-slate-700 mb-1">Max Players</label>
+              <input type="number" name="max_players_allowed" id="max_players_allowed" value="15"
+                class="input-field w-full">
+            </div>
+          </div>
+
+          <div class="pt-2">
+            <button type="submit" class="btn-primary w-full justify-center shadow-lg shadow-indigo-100">
+              Create Team
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Event Modal -->
+<div id="addEventModal" class="hidden fixed inset-0 z-[100]" aria-labelledby="modal-title" role="dialog"
+  aria-modal="true">
+  <div class="fixed inset-0 bg-slate-900/60 transition-opacity backdrop-blur-sm"></div>
+
+  <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+    <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+      <div
+        class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg border border-gray-100">
+        <div class="px-6 py-6 border-b border-gray-50 bg-gray-50/30 flex justify-between items-center">
+          <h3 class="text-lg font-bold text-slate-900" id="modal-title-event">Schedule Event</h3>
+          <button id="closeAddEventModal" class="text-slate-400 hover:text-slate-600 transition-colors">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <form action="{% url 'add_event' %}" method="post" class="p-6 space-y-5">
+          {% csrf_token %}
+
+          <div>
+            <label for="event_team_id" class="block text-sm font-medium text-slate-700 mb-1">Select Team</label>
+            <select name="team_id" id="event_team_id" required class="input-field w-full">
+              {% for team in teams %}
+              <option value="{{ team.id }}">{{ team.name }}</option>
+              {% empty %}
+              <option disabled>No teams available</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div>
+            <label for="event_title" class="block text-sm font-medium text-slate-700 mb-1">Event Title</label>
+            <input type="text" name="title" id="event_title" required class="input-field w-full"
+              placeholder="e.g. Scrimmage vs Eagles">
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="event_type" class="block text-sm font-medium text-slate-700 mb-1">Type</label>
+              <select name="event_type" id="event_type" class="input-field w-full">
+                <option value="Game">Game</option>
+                <option value="Practice">Practice</option>
+                <option value="Meeting">Meeting</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label for="event_date" class="block text-sm font-medium text-slate-700 mb-1">Date</label>
+              <input type="date" name="date" id="event_date" required class="input-field w-full">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="event_time" class="block text-sm font-medium text-slate-700 mb-1">Time</label>
+              <input type="time" name="time" id="event_time" required class="input-field w-full">
+            </div>
+            <div>
+              <label for="event_location" class="block text-sm font-medium text-slate-700 mb-1">Location</label>
+              <input type="text" name="location" id="event_location" class="input-field w-full" placeholder="Home Gym">
+            </div>
+          </div>
+
+          <div>
+            <label for="event_opponent" class="block text-sm font-medium text-slate-700 mb-1">Opponent
+              (Optional)</label>
+            <input type="text" name="opponent" id="event_opponent" class="input-field w-full"
+              placeholder="e.g. West High">
+          </div>
+
+          <div class="pt-2">
+            <button type="submit" class="btn-primary w-full justify-center shadow-lg shadow-indigo-100">
+              Save Event
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Event Details Modal (Attendance & Stats) -->
+<div id="eventDetailsModal"
+  class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto"
+  aria-modal="true">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-4xl flex flex-col max-h-[90vh] animate-enter">
+
+    <!-- Modal Header -->
+    <div class="px-6 py-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 flex-shrink-0">
+      <div>
+        <h3 class="text-xl font-bold text-slate-900" id="detailEventTitle">Loading...</h3>
+        <p class="text-sm text-slate-500 flex items-center gap-3 mt-1">
+          <span id="detailEventDate"><i class="far fa-calendar mr-1"></i> -</span>
+          <span id="detailEventLocation"><i class="fas fa-map-marker-alt mr-1"></i> -</span>
+        </p>
+      </div>
+      <button id="closeEventDetailsModal"
+        class="text-slate-400 hover:text-slate-600 transition-colors bg-white p-2 rounded-full border border-gray-200">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <!-- Tabs -->
+    <div class="px-6 pt-2 border-b border-gray-100 flex gap-6 overflow-x-auto flex-shrink-0">
+      <button onclick="switchDetailTab('attendance')" id="tab-btn-attendance"
+        class="detail-tab-btn active px-2 py-3 text-sm font-bold text-indigo-600 border-b-2 border-indigo-600">Attendance</button>
+      <button onclick="switchDetailTab('stats')" id="tab-btn-stats"
+        class="detail-tab-btn px-2 py-3 text-sm font-medium text-slate-500 border-b-2 border-transparent">Player
+        Stats</button>
+    </div>
+
+    <!-- Content -->
+    <div class="p-6 overflow-y-auto flex-grow bg-slate-50/30">
+
+      <!-- Attendance Tab -->
+      <div id="detail-content-attendance" class="space-y-4">
+        <div class="flex justify-between items-center mb-2">
+          <h4 class="font-bold text-slate-800">Mark Attendance</h4>
+          <span
+            class="text-xs bg-indigo-50 text-indigo-600 px-2.5 py-1 rounded-full border border-indigo-100 font-semibold"
+            id="attendanceCountBadge">0 Present</span>
+        </div>
+
+        <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-500 font-bold uppercase text-xs">
+              <tr>
+                <th class="px-6 py-3">Player</th>
+                <th class="px-6 py-3 text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100" id="attendanceListBody">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+        <div class="flex justify-end pt-2">
+          <button onclick="saveAttendance()"
+            class="btn-primary w-full sm:w-auto flex items-center justify-center gap-2">
+            <i class="fas fa-save"></i> Save Attendance
+          </button>
+        </div>
+      </div>
+
+      <!-- Stats Tab -->
+      <div id="detail-content-stats" class="hidden space-y-4">
+        <div class="flex justify-between items-center mb-2">
+          <h4 class="font-bold text-slate-800">Game Statistics</h4>
+
+          <!-- Win/Loss Toggle -->
+          <div class="flex items-center bg-slate-100 rounded-lg p-1 border border-slate-200">
+            <button type="button" onclick="setGameResult(true)" id="btn-win"
+              class="px-4 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-2 text-slate-500 hover:text-slate-700">
+              <i class="fas fa-trophy"></i> WIN
+            </button>
+            <button type="button" onclick="setGameResult(false)" id="btn-loss"
+              class="px-4 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-2 text-slate-500 hover:text-slate-700">
+              <i class="fas fa-times-circle"></i> LOSS
+            </button>
+            <input type="hidden" id="game-is-win" value="false">
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-gray-200 overflow-hidden overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-500 font-bold uppercase text-xs">
+              <tr>
+                <th class="px-4 py-3 min-w-[150px] sticky left-0 bg-slate-50 z-10">Player</th>
+                <th class="px-2 py-3 text-center w-16">PTS</th>
+                <th class="px-2 py-3 text-center w-16">AST</th>
+                <th class="px-2 py-3 text-center w-16">REB</th>
+                <th class="px-2 py-3 text-center w-16">STL</th>
+                <th class="px-2 py-3 text-center w-16">BLK</th>
+                <th class="px-2 py-3 text-center w-16">TO</th>
+                <th class="px-2 py-3 text-center w-16">PF</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100" id="statsListBody">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+        <div class="flex justify-between pt-2 items-center">
+          <div class="text-xs text-slate-400 italic">Auto-saves not enabled. Click save.</div>
+          <button onclick="saveStats()" class="btn-primary w-full sm:w-auto flex items-center justify-center gap-2">
+            <i class="fas fa-save"></i> Save Stats
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+{{ players_by_team|json_script:"teams-data" }}
+{{ events_json|json_script:"events-data" }}
+
+<script>
+  let currentEventId = null;
+
+  function setGameResult(isWin) {
+    document.getElementById('game-is-win').value = isWin;
+    const btnWin = document.getElementById('btn-win');
+    const btnLoss = document.getElementById('btn-loss');
+
+    const activeClass = "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200";
+    const inactiveClass = "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50";
+
+    // Reset base classes first to ensure clean slate
+    btnWin.className = "px-4 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-2 cursor-pointer select-none";
+    btnLoss.className = "px-4 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-2 cursor-pointer select-none";
+
+    if (isWin) {
+      btnWin.classList.add(...activeClass.split(' '));
+      btnWin.classList.add('text-green-600'); // Specific color for win active
+      btnLoss.classList.add(...inactiveClass.split(' '));
+    } else {
+      btnWin.classList.add(...inactiveClass.split(' '));
+      btnLoss.classList.add(...activeClass.split(' '));
+      btnLoss.classList.add('text-red-500'); // Specific color for loss active
+    }
+  }
+
+  // Global Function to open modal (called from Schedule List or Stats Tab)
+  window.openEventDetails = function (eventId, mode = 'all') {
+    currentEventId = eventId;
+    const modal = document.getElementById('eventDetailsModal');
+
+    // Reset UI
+    document.getElementById('detailEventTitle').textContent = 'Loading...';
+    document.getElementById('attendanceListBody').innerHTML = '<tr><td colspan="2" class="p-4 text-center">Loading...</td></tr>';
+    document.getElementById('statsListBody').innerHTML = '<tr><td colspan="8" class="p-4 text-center">Loading...</td></tr>';
+
+    // Reset Game Result Toggle
+    setGameResult(false);
+
+    // Handle Mode: Show/Hide Attendance Tab
+    const attTabBtn = document.getElementById('tab-btn-attendance');
+    if (mode === 'stats_only') {
+      attTabBtn.classList.add('hidden');
+      // Force switch to stats immediately
+      switchDetailTab('stats');
+    } else {
+      attTabBtn.classList.remove('hidden');
+      switchDetailTab('attendance'); // Default to attendance for normal mode
+    }
+
+    modal.classList.remove('hidden');
+
+    // Fetch Data
+    fetch(`/coach/event/${eventId}/stats/`)
+      .then(res => {
+        if (!res.ok) throw new Error("Network response was not ok");
+        return res.json();
+      })
+      .then(data => {
+        if (data.error) {
+          alert("Error loading event: " + data.error);
+          return;
+        }
+
+        // DEBUG CHECK: Ensure backend is sending the new format
+        if (!data.players || !Array.isArray(data.players)) {
+          console.error("DATA MISMATCH: 'players' list missing from response. Backend is likely old.", data);
+          document.getElementById('detailEventTitle').innerHTML = '<span class="text-red-600">Server Mismatch: Please Restart Server</span>';
+          document.getElementById('attendanceListBody').innerHTML = '<tr><td colspan="2" class="p-4 text-center text-red-500">Error: Backend/Frontend version mismatch.</td></tr>';
+          return;
+        }
+
+        // Populate Header Info & Game Result
+        if (data.event) {
+          document.getElementById('detailEventTitle').textContent = data.event.title;
+          document.getElementById('detailEventDate').innerHTML = `<i class="far fa-calendar mr-1"></i> ${data.event.date} at ${data.event.time}`;
+          document.getElementById('detailEventLocation').innerHTML = `<i class="fas fa-map-marker-alt mr-1"></i> ${data.event.location || 'No location'}`;
+
+          // Set Result if game exists
+          if (data.game) {
+            setGameResult(data.game.is_win);
+          }
+        } else {
+          // Fallback if event data is missing (should not happen with new backend)
+          document.getElementById('detailEventTitle').textContent = "Event Details (Partial Data)";
+        }
+
+        // Populate Players (Attendance & Stats shared source list)
+        try {
+          renderAttendance(data.players);
+          renderStats(data.players);
+        } catch (e) {
+          console.error("Rendering Error:", e);
+          alert("Error rendering player list. See console.");
+        }
+
+        // Always fetch attendance to sync state
+        fetch(`/coach/event/${eventId}/attendance/`)
+          .then(res => res.json())
+          .then(attData => {
+            // Update attendance checkboxes
+            attData.players.forEach(p => {
+              const checkbox = document.getElementById(`att-chk-${p.id}`);
+              if (checkbox) checkbox.checked = p.present;
+            });
+            updateAttendanceCount();
+          });
+
+      })
+      .catch(err => {
+        console.error(err);
+        document.getElementById('detailEventTitle').textContent = "Error loading data";
+      });
+  }
+
+  function renderAttendance(players) {
+    const tbody = document.getElementById('attendanceListBody');
+    tbody.innerHTML = '';
+
+    players.forEach(p => {
+      const tr = document.createElement('tr');
+      tr.className = "hover:bg-slate-50/50";
+      tr.innerHTML = `
+            <td class="px-6 py-3 font-medium text-slate-900 flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500">
+                    ${p.name.charAt(0)}
+                </div>
+                ${p.name} <span class="text-xs text-slate-400 font-mono">#${p.jersey_number || '-'}</span>
+            </td>
+            <td class="px-6 py-3 text-center">
+                <label class="inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="att-chk-${p.id}" class="w-5 h-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 transition-all cursor-pointer" onchange="updateAttendanceCount()">
+                </label>
+            </td>
+          `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function updateAttendanceCount() {
+    const checked = document.querySelectorAll('[id^="att-chk-"]:checked').length;
+    document.getElementById('attendanceCountBadge').textContent = `${checked} Present`;
+  }
+
+  function renderStats(players) {
+    const tbody = document.getElementById('statsListBody');
+    tbody.innerHTML = '';
+
+    players.forEach(p => {
+      const s = p.stats || {};
+      const tr = document.createElement('tr');
+      tr.className = "hover:bg-slate-50/50 group";
+      tr.innerHTML = `
+            <td class="px-4 py-2 font-medium text-slate-900 sticky left-0 bg-white group-hover:bg-slate-50 transition-colors border-r border-gray-100 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
+                <div class="truncate max-w-[140px]" title="${p.name}">${p.name}</div>
+            </td>
+            <td class="p-1"><input type="number" data-pid="${p.id}" data-field="points" value="${s.points}" class="w-full text-center text-sm border-gray-200 rounded focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 py-1"></td>
+            <td class="p-1"><input type="number" data-pid="${p.id}" data-field="assists" value="${s.assists}" class="w-full text-center text-sm border-gray-200 rounded focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 py-1"></td>
+            <td class="p-1"><input type="number" data-pid="${p.id}" data-field="rebounds" value="${s.rebounds}" class="w-full text-center text-sm border-gray-200 rounded focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 py-1"></td>
+            <td class="p-1"><input type="number" data-pid="${p.id}" data-field="steals" value="${s.steals}" class="w-full text-center text-sm border-gray-200 rounded focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 py-1"></td>
+            <td class="p-1"><input type="number" data-pid="${p.id}" data-field="blocks" value="${s.blocks}" class="w-full text-center text-sm border-gray-200 rounded focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 py-1"></td>
+            <td class="p-1"><input type="number" data-pid="${p.id}" data-field="turnovers" value="${s.turnovers}" class="w-14 mx-auto text-center text-sm border-gray-200 rounded focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 py-1 bg-gray-50/50"></td>
+            <td class="p-1"><input type="number" data-pid="${p.id}" data-field="fouls" value="${s.fouls}" class="w-12 mx-auto text-center text-sm border-gray-200 rounded focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 py-1 bg-gray-50/50"></td>
+          `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  window.switchDetailTab = function (tabName) {
+    document.getElementById('detail-content-attendance').classList.add('hidden');
+    document.getElementById('detail-content-stats').classList.add('hidden');
+    document.getElementById('tab-btn-attendance').className = "detail-tab-btn px-2 py-3 text-sm font-medium text-slate-500 border-b-2 border-transparent";
+    document.getElementById('tab-btn-stats').className = "detail-tab-btn px-2 py-3 text-sm font-medium text-slate-500 border-b-2 border-transparent";
+
+    document.getElementById(`detail-content-${tabName}`).classList.remove('hidden');
+    document.getElementById(`tab-btn-${tabName}`).className = "detail-tab-btn active px-2 py-3 text-sm font-bold text-indigo-600 border-b-2 border-indigo-600";
+  }
+
+  window.saveAttendance = function () {
+    if (!currentEventId) return;
+    const inputs = document.querySelectorAll('[id^="att-chk-"]');
+    const attendance = {};
+    inputs.forEach(inp => {
+      const pid = inp.id.split('-')[2];
+      attendance[pid] = inp.checked;
+    });
+
+    fetch(`/coach/event/${currentEventId}/attendance/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attendance })
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          alert("Attendance saved!");
+          if (typeof updatePlayersList === 'function') {
+            updatePlayersList();
+          }
+        }
+        else alert("Error saving attendance");
+      });
+  }
+
+  window.updatePlayersList = function () {
+    fetch("{% url 'players_list_partial' %}")
+      .then(res => res.text())
+      .then(html => {
+        const container = document.getElementById('content-players');
+        if (container) container.innerHTML = html;
+      })
+      .catch(err => console.error("Failed to update players list", err));
+  }
+
+  window.saveStats = function () {
+    if (!currentEventId) return;
+    const rows = document.querySelectorAll('#statsListBody tr');
+    const stats = {};
+    const isWin = document.getElementById('game-is-win').value === 'true';
+
+    rows.forEach(row => {
+      const inputs = row.querySelectorAll('input');
+      if (inputs.length === 0) return;
+      const pid = inputs[0].dataset.pid;
+      stats[pid] = {};
+      inputs.forEach(inp => {
+        stats[pid][inp.dataset.field] = inp.value;
+      });
+    });
+
+    // We now send 'game' dictionary with is_win
+    // event_id is also sent as root param for robust backend lookup
+    fetch(`/coach/stats/save/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event_id: currentEventId,
+        game: { is_win: isWin }, // simplified payload since backend resolves rest from event_id
+        stats: stats
+      })
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) alert("Stats and Game Result saved successfully!");
+        else alert("Error saving stats: " + data.error);
+      });
+  }
+
+  document.getElementById('closeEventDetailsModal').addEventListener('click', () => {
+    document.getElementById('eventDetailsModal').classList.add('hidden');
+    currentEventId = null;
+  });
+
+  // Tab Switching Logic
+
+  window.switchTab = function (tabId) {
+    // Hide all contents
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+    // Show target
+    const target = document.getElementById('content-' + tabId);
+    if (target) target.classList.remove('hidden');
+
+    // Update nav styling
+    document.querySelectorAll('.nav-link').forEach(el => {
+      el.classList.remove('active', 'text-slate-900', 'border-slate-900');
+      el.classList.add('text-slate-500', 'border-transparent');
+    });
+    const activeBtn = document.getElementById('tab-' + tabId);
+    if (activeBtn) {
+      activeBtn.classList.add('active', 'text-slate-900', 'border-slate-900');
+      activeBtn.classList.remove('text-slate-500', 'border-transparent');
+    }
+
+    // Update URL param without reload
+    const url = new URL(window.location);
+    url.searchParams.set('tab', tabId);
+    window.history.pushState({}, '', url);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const tab = urlParams.get('tab');
+    if (tab) {
+      switchTab(tab);
+    }
+
+    // Modal Logic
+    function setupModal(modalId, openBtnIds, closeBtnId) {
+      const modal = document.getElementById(modalId);
+      const closeBtn = document.getElementById(closeBtnId);
+
+      if (!modal) return;
+
+      openBtnIds.forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) {
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            modal.classList.remove('hidden');
+          });
+        }
+      });
+
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
+      }
+
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal || e.target.querySelector('.fixed.inset-0.bg-slate-900/60') === e.target) {
+          modal.classList.add('hidden');
+        }
+      });
+    }
+
+    setupModal('createTeamModal', ['openCreateTeamModal', 'openCreateTeamModalEmpty', 'openCreateTeamModalInline'], 'closeCreateTeamModal');
+    setupModal('addEventModal', ['openAddEventModal'], 'closeAddEventModal');
+
+    // Filter Logic
+    const eventTypeSelect = document.getElementById('event_type');
+    const opponentInput = document.getElementById('event_opponent');
+    if (eventTypeSelect && opponentInput) {
+      eventTypeSelect.addEventListener('change', (e) => {
+        if (e.target.value === 'Practice') {
+          opponentInput.value = '';
+        }
+      });
+    }
+
+    // Load Data safely
+    try {
+      const dataScript = document.getElementById('teams-data');
+      if (dataScript) {
+        window.TEAMS_DATA = JSON.parse(dataScript.textContent);
+      }
+    } catch (e) {
+      console.error("Failed to parse TEAMS_DATA", e);
+    }
+  });
+</script>
+{% endblock %}
